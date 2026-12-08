@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Fact Check Live</title>
+    <link rel="stylesheet" href="../shared/base.css" />
+    <link rel="stylesheet" href="sidepanel.css" />
+  </head>
+  <body>
+    <header class="top">
+      <h1 class="brand">Fact Check Live</h1>
+      <button id="settingsBtn" class="link-btn" type="button">Settings</button>
+    </header>
+
+    <main>
+      <section class="video" aria-labelledby="videoTitle">
+        <p id="videoTitle" class="video-title">Looking for a video…</p>
+        <p id="videoMeta" class="video-meta"></p>
+
+        <div class="controls">
+          <fieldset id="sourcePick" class="source">
+            <legend>Transcript from</legend>
+            <label><input type="radio" name="source" value="captions" /> <span>Captions</span></label>
+            <label><input type="radio" name="source" value="audio" /> <span>Audio</span></label>
+          </fieldset>
+          <div class="buttons">
+            <button id="startBtn" class="primary" type="button">Start checking</button>
+            <button id="stopBtn" class="secondary" type="button" hidden>Stop</button>
+          </div>
+        </div>
+        <p id="sourceHint" class="hint"></p>
+        <p id="statusLine" class="status" role="status" aria-live="polite"></p>
+      </section>
+
+      <div id="banner" class="banner" role="alert" hidden>
+        <p id="bannerText"></p>
+        <div class="banner-actions">
+          <button id="bannerAction" class="secondary small" type="button" hidden></button>
+          <button id="bannerClose" class="link-btn small" type="button">Dismiss</button>
+        </div>
+      </div>
+
+      <section id="scoreBox" class="score" aria-label="Video score" hidden>
+        <p id="scoreMain" class="score-main"></p>
+        <div id="scoreBar" class="bar" role="img"></div>
+        <ul id="scoreLegend" class="legend"></ul>
+        <p id="scoreSub" class="score-sub"></p>
+      </section>
+
+      <section aria-label="Checked claims">
+        <ol id="claimList" class="claims"></ol>
+        <div id="emptyState" class="empty"></div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <span id="costLine"></span>
+    </footer>
+
+    <script type="module" src="sidepanel.js"></script>
+  </body>
+</html>

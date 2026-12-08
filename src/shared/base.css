@@ -1,0 +1,167 @@
+/* Shared tokens for the side panel and the settings page.
+   Palette: warm paper neutrals plus the five verdict colours, which are the
+   only hues in the interface, so colour always means a verdict.
+   Type: the system UI font, so the panel reads as part of the browser. */
+:root {
+  color-scheme: light dark;
+  --bg: #f6f5f1;
+  --surface: #ffffff;
+  --ink: #1b1b19;
+  --muted: #55534d;
+  --line: #dedbd2;
+  --focus: #1f4fbf;
+  --btn-bg: #1b1b19;
+  --btn-ink: #ffffff;
+
+  --v-true: #14632f;
+  --v-true-bg: #e3f1e7;
+  --v-mostly: #3f5f12;
+  --v-mostly-bg: #edf2df;
+  --v-misleading: #8a4b00;
+  --v-misleading-bg: #f9ecd9;
+  --v-false: #a3190f;
+  --v-false-bg: #fae3e0;
+  --v-unverifiable: #4c4a45;
+  --v-unverifiable-bg: #ecebe6;
+
+  --radius: 8px;
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141413;
+    --surface: #1d1d1b;
+    --ink: #edebe6;
+    --muted: #aaa79f;
+    --line: #34332f;
+    --focus: #8fb0ff;
+    --btn-bg: #edebe6;
+    --btn-ink: #141413;
+
+    --v-true: #7fd39a;
+    --v-true-bg: #17301f;
+    --v-mostly: #b8d27a;
+    --v-mostly-bg: #26301a;
+    --v-misleading: #f0b062;
+    --v-misleading-bg: #352611;
+    --v-false: #ff8f82;
+    --v-false-bg: #3a1714;
+    --v-unverifiable: #c4c1b9;
+    --v-unverifiable-bg: #2a2926;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 14px/1.45 var(--font);
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+a {
+  color: inherit;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+button {
+  cursor: pointer;
+}
+
+.primary,
+.secondary {
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 6px;
+  font-weight: 600;
+  border: 1px solid var(--btn-bg);
+}
+
+.primary {
+  background: var(--btn-bg);
+  color: var(--btn-ink);
+}
+
+.secondary {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+.primary:hover {
+  opacity: 0.88;
+}
+
+.secondary:hover {
+  border-color: var(--muted);
+}
+
+.primary:disabled,
+.secondary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.small {
+  min-height: 30px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+
+.link-btn {
+  background: none;
+  border: 0;
+  padding: 4px 2px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  color: var(--muted);
+}
+
+.link-btn:hover {
+  color: var(--ink);
+}
+
+/* The rubber-stamp verdict label: the one decorative gesture, used only where
+   a verdict is stated. */
+.stamp {
+  display: inline-block;
+  padding: 1px 7px;
+  border: 1.5px solid currentColor;
+  border-radius: 3px;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  transform: rotate(-2deg);
+  white-space: nowrap;
+}
+
+.v-true { color: var(--v-true); background: var(--v-true-bg); }
+.v-mostly_true { color: var(--v-mostly); background: var(--v-mostly-bg); }
+.v-misleading { color: var(--v-misleading); background: var(--v-misleading-bg); }
+.v-false { color: var(--v-false); background: var(--v-false-bg); }
+.v-unverifiable { color: var(--v-unverifiable); background: var(--v-unverifiable-bg); }

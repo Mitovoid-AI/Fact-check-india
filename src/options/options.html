@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Fact Check Live settings</title>
+    <link rel="stylesheet" href="../shared/base.css" />
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <main class="page">
+      <h1>Fact Check Live settings</h1>
+      <p class="lede">The extension sends video transcripts to AI models on OpenRouter, which search the web and judge each factual claim. You pay OpenRouter directly for what you use.</p>
+
+      <form id="form" novalidate>
+        <section class="group" aria-labelledby="keyHead">
+          <h2 id="keyHead">OpenRouter API key</h2>
+          <p class="help">Create one at <a href="https://openrouter.ai/settings/keys" target="_blank" rel="noopener noreferrer">openrouter.ai/settings/keys</a>. It is stored only in this browser and sent only to openrouter.ai.</p>
+          <div class="row">
+            <label class="visually-hidden" for="apiKey">API key</label>
+            <input id="apiKey" name="apiKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-or-v1-…" />
+            <button id="toggleKey" class="secondary small" type="button" aria-pressed="false">Show</button>
+            <button id="checkKey" class="secondary small" type="button">Check key</button>
+          </div>
+          <p id="keyStatus" class="status" role="status" aria-live="polite"></p>
+        </section>
+
+        <section class="group" aria-labelledby="modelHead">
+          <h2 id="modelHead">Models</h2>
+          <p class="help">Any OpenRouter model ID works. Browse them at <a href="https://openrouter.ai/models" target="_blank" rel="noopener noreferrer">openrouter.ai/models</a>. A stronger checking model gives better verdicts and costs more per claim.</p>
+
+          <label for="extractModel">Finds the claims in the transcript</label>
+          <input id="extractModel" name="extractModel" type="text" spellcheck="false" />
+
+          <label for="verifyModel">Checks each claim with web search</label>
+          <input id="verifyModel" name="verifyModel" type="text" spellcheck="false" />
+          <p class="help">Must support tool calling, because it runs OpenRouter's web search tool.</p>
+
+          <label for="sttModel">Transcribes audio (Audio mode only)</label>
+          <input id="sttModel" name="sttModel" type="text" spellcheck="false" />
+          <p class="help">A speech-to-text model from <a href="https://openrouter.ai/collections/speech-to-text-models" target="_blank" rel="noopener noreferrer">OpenRouter's speech-to-text list</a>.</p>
+
+          <button id="resetModels" class="link-btn" type="button">Restore default models</button>
+        </section>
+
+        <section class="group" aria-labelledby="langHead">
+          <h2 id="langHead">Language and depth</h2>
+
+          <label for="audioLanguage">Spoken language (Audio mode)</label>
+          <select id="audioLanguage" name="audioLanguage">
+            <option value="">Detect automatically</option>
+            <option value="en">English</option>
+            <option value="hi">Hindi</option>
+            <option value="bn">Bengali</option>
+            <option value="mr">Marathi</option>
+            <option value="ta">Tamil</option>
+            <option value="te">Telugu</option>
+            <option value="ur">Urdu</option>
+            <option value="es">Spanish</option>
+            <option value="fr">French</option>
+            <option value="de">German</option>
+            <option value="pt">Portuguese</option>
+            <option value="ar">Arabic</option>
+          </select>
+
+          <label for="explainLanguage">Write explanations in</label>
+          <input id="explainLanguage" name="explainLanguage" type="text" />
+
+          <label for="maxSearches">Web searches allowed per claim</label>
+          <select id="maxSearches" name="maxSearches">
+            <option value="1">1 (cheapest, weakest evidence)</option>
+            <option value="2">2</option>
+            <option value="3">3 (default)</option>
+            <option value="4">4</option>
+            <option value="5">5 (most thorough)</option>
+          </select>
+        </section>
+
+        <div class="actions">
+          <button class="primary" type="submit">Save settings</button>
+          <p id="saveStatus" class="status" role="status" aria-live="polite"></p>
+        </div>
+      </form>
+    </main>
+    <script type="module" src="options.js"></script>
+  </body>
+</html>
