@@ -41,7 +41,7 @@ label {
 }
 
 input[type='text'],
-input[type='password'],
+input[type='email'],
 select {
   width: 100%;
   min-height: 38px;
@@ -92,8 +92,114 @@ select:hover {
   color: var(--v-false);
 }
 
-#resetModels {
+code {
+  font-size: 12.5px;
+}
+
+.row-links {
+  display: flex;
+  gap: 14px;
+  margin-top: 6px;
+}
+
+.signed-in {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+/* ---- plan ---- */
+.plan-now {
+  margin-top: 8px;
+}
+
+/* Usage meter in ink, not a verdict colour: colour here would read as a verdict. */
+.meter {
+  height: 8px;
+  margin-top: 10px;
+  border-radius: 4px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.meter span {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+}
+
+.sub-line {
   margin-top: 12px;
+  padding: 10px 12px;
+  border-left: 3px solid var(--ink);
+  background: var(--bg);
+  font-size: 13.5px;
+}
+
+.plans {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+
+.plan {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 2px 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.plan-main {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.plan-name {
+  font-weight: 700;
+}
+
+.plan-price {
+  color: var(--muted);
+}
+
+.plan-minutes {
+  grid-column: 1;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.plan > button,
+.plan > .current {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+.current {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.plan-note {
+  padding: 10px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+#cancelSub {
+  margin-top: 10px;
+}
+
+.button-link {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 12px;
+  text-decoration: none;
 }
 
 .actions {

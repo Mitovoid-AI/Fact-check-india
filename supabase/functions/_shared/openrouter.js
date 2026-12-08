@@ -1,4 +1,4 @@
-// Minimal OpenRouter client: chat completions, speech-to-text and key info.
+// Minimal OpenRouter client (server side): chat completions, speech-to-text and key info.
 // Retries rate limits and server errors; classifies errors so the UI can say
 // what to do (bad key, no credits, wrong model) instead of a raw status code.
 
@@ -22,10 +22,10 @@ export function classifyError(status, body) {
   const code = Number(err.code) || status;
   const msg = raw || `HTTP ${code}`;
   if (code === 401) {
-    return new OpenRouterError('OpenRouter rejected the API key. Check it in Settings.', { status: code, kind: 'auth', fatal: true });
+    return new OpenRouterError('OpenRouter rejected the server key (OPENROUTER_API_KEY).', { status: code, kind: 'auth', fatal: true });
   }
   if (code === 402) {
-    return new OpenRouterError('Your OpenRouter account is out of credits. Add credits at openrouter.ai/credits.', { status: code, kind: 'credits', fatal: true });
+    return new OpenRouterError('The OpenRouter account is out of credits. Add credits at openrouter.ai/credits.', { status: code, kind: 'credits', fatal: true });
   }
   if (code === 403) {
     return new OpenRouterError(`OpenRouter refused the request: ${msg}`, { status: code, kind: 'forbidden', fatal: true });
@@ -37,7 +37,7 @@ export function classifyError(status, body) {
     return new OpenRouterError(`OpenRouter or the model provider had a problem: ${msg}`, { status: code, kind: 'server', retryable: true });
   }
   if (code === 404 || (/model|endpoint/i.test(msg) && /(not a valid|not found|no endpoints|does not exist|not supported|unavailable)/i.test(msg))) {
-    return new OpenRouterError(`Model problem: ${msg}. Pick a different model in Settings.`, { status: code, kind: 'model', fatal: true });
+    return new OpenRouterError(`Model problem: ${msg}. Check EXTRACT_MODEL, VERIFY_MODEL and STT_MODEL.`, { status: code, kind: 'model', fatal: true });
   }
   return new OpenRouterError(`OpenRouter error: ${msg}`, { status: code, kind: 'bad_request' });
 }
@@ -52,7 +52,7 @@ const sleep = (ms, signal) =>
   });
 
 export async function request(path, { apiKey, body, method = 'POST', signal, fetchImpl, retries = 2, timeoutMs = 120000, backoffMs = 1000 }) {
-  if (!apiKey) throw new OpenRouterError('Add your OpenRouter API key in Settings first.', { kind: 'auth', fatal: true });
+  if (!apiKey) throw new OpenRouterError('OPENROUTER_API_KEY is not set on the server.', { kind: 'auth', fatal: true });
   const doFetch = fetchImpl || globalThis.fetch.bind(globalThis);
   let lastErr;
   for (let attempt = 0; attempt <= retries; attempt++) {

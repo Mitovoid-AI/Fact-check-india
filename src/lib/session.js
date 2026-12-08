@@ -33,6 +33,7 @@ export class FactCheckSession {
     this.paused = true;
     this.status = 'idle'; // idle | running | stopped | error
     this.error = null;
+    this.errorKind = null;
     this.warning = null;
     this.cost = 0;
     this.extracting = 0;
@@ -58,6 +59,7 @@ export class FactCheckSession {
     if (this.controller.signal.aborted) this.controller = new AbortController();
     this.status = 'running';
     this.error = null;
+    this.errorKind = null;
     this.failures = 0;
     // Work interrupted by a previous stop, or that failed (for example on a bad
     // key that has since been fixed), goes back in the queue.
@@ -104,7 +106,7 @@ export class FactCheckSession {
     this.transcribing++;
     this._emit();
     try {
-      const { text, cost } = await this.api.transcribe({ base64, format, signal: this.controller.signal });
+      const { text, cost } = await this.api.transcribe({ base64, format, seconds: Math.max(0, end - start), signal: this.controller.signal });
       this.cost += cost || 0;
       const clean = String(text || '').replace(/\s+/g, ' ').trim();
       if (clean && !HALLUCINATED_FILLER.test(clean)) {
@@ -182,6 +184,7 @@ export class FactCheckSession {
         video: this.video,
         contextLines: ctxFrom < w.from ? formatLines(this.segments, ctxFrom, w.from - 1) : '',
         newLines: formatLines(this.segments, w.from, w.to),
+        seconds: Math.max(0, w.end - w.start), // what the window counts against the plan
         maxClaims: MAX_CLAIMS_PER_WINDOW,
         signal: this.controller.signal,
       });
@@ -249,6 +252,7 @@ export class FactCheckSession {
     this.failures++;
     if (e?.fatal) {
       this.error = e.message;
+      this.errorKind = e.kind || null; // e.g. 'quota' or 'auth': lets the panel offer the right action
       this.status = 'error';
       this.controller.abort();
     } else if (this.failures >= MAX_CONSECUTIVE_FAILURES) {

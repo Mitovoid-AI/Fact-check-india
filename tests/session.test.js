@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FactCheckSession } from '../src/lib/session.js';
-import { OpenRouterError } from '../src/lib/openrouter.js';
+import { BackendError } from '../src/lib/backend.js';
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
 async function settle(session, rounds = 50) {
@@ -22,7 +22,7 @@ function transcript(minutes = 6) {
 }
 
 function mockApi({ claimsFor = () => [], verdict = 'true', failVerify } = {}) {
-  const calls = { extract: [], verify: [], transcribe: [] };
+  const calls = { extract: [], verify: [], transcribe: [], transcribeSeconds: [] };
   return {
     calls,
     async extractClaims(input) {
@@ -36,7 +36,8 @@ function mockApi({ claimsFor = () => [], verdict = 'true', failVerify } = {}) {
       if (failVerify) throw failVerify;
       return { result: { verdict, confidence: 'high', summary: 's', explanation: 'e', correction: '', sources: [{ n: 1, url: 'https://a.example' }], notes: [] }, cost: 0.02 };
     },
-    async transcribe({ base64 }) {
+    async transcribe({ base64, seconds }) {
+      calls.transcribeSeconds.push(seconds);
       calls.transcribe.push(base64);
       return { text: `speech ${base64}`, cost: 0.0005 };
     },
@@ -56,6 +57,8 @@ test('captions mode checks only the windows near the playhead', async () => {
   const done = s.windows.filter((w) => w.status === 'done');
   // Playhead 0 + 90 s lookahead: windows starting at 0 and 60 qualify, not later ones.
   assert.deepEqual(done.map((w) => w.start), [0, 60]);
+  // Each window tells the server how many seconds of video it covers.
+  assert.deepEqual(api.calls.extract.map((c) => c.seconds), [60, 60]);
   assert.equal(s.claims.length, 2);
   assert.ok(s.claims.every((c) => c.status === 'done'));
   assert.ok(Math.abs(s.cost - (0.002 + 0.04)) < 1e-9);
@@ -90,7 +93,7 @@ test('a repeated claim is checked once', async () => {
 test('a fatal error (bad key) stops the session with a clear message', async () => {
   const api = mockApi({
     claimsFor: (start) => [claimAt(start, `GDP grew ${start} percent.`)],
-    failVerify: new OpenRouterError('OpenRouter rejected the API key. Check it in Settings.', { kind: 'auth', fatal: true }),
+    failVerify: new BackendError('OpenRouter rejected the API key. Check it in Settings.', { kind: 'auth', fatal: true }),
   });
   const s = new FactCheckSession({ api, video: {}, mode: 'captions' });
   s.loadSegments(transcript(2));
@@ -99,6 +102,7 @@ test('a fatal error (bad key) stops the session with a clear message', async () 
   await settle(s);
   assert.equal(s.status, 'error');
   assert.match(s.error, /API key/);
+  assert.equal(s.errorKind, 'auth');
   assert.ok(!s.running);
 });
 
@@ -107,7 +111,7 @@ test('after a fatal error, restarting retries the failed work', async () => {
   const api = mockApi({ claimsFor: (start) => [claimAt(start, `Wages rose ${start} percent.`)] });
   const extract = api.extractClaims;
   api.extractClaims = async (input) => {
-    if (!keyOk) throw new OpenRouterError('OpenRouter rejected the API key.', { kind: 'auth', fatal: true });
+    if (!keyOk) throw new BackendError('OpenRouter rejected the API key.', { kind: 'auth', fatal: true });
     return extract(input);
   };
   const s = new FactCheckSession({ api, video: {}, mode: 'captions' });
@@ -130,7 +134,7 @@ test('non-fatal failures mark the claim and can be retried', async () => {
   const api = mockApi({ claimsFor: (start) => (start === 0 ? [claimAt(3, 'Crime dropped 20 percent since 2020.')] : []) });
   const verify = api.verifyClaim;
   api.verifyClaim = async (input) => {
-    if (fail) throw new OpenRouterError('provider hiccup', { kind: 'server', retryable: true });
+    if (fail) throw new BackendError('provider hiccup', { kind: 'server', retryable: true });
     return verify(input);
   };
   const s = new FactCheckSession({ api, video: {}, mode: 'captions' });
@@ -158,6 +162,7 @@ test('audio mode transcribes chunks in order and cuts windows of ~28 s', async (
   ]);
   await settle(s);
   assert.deepEqual(api.calls.transcribe, ['A', 'B']);
+  assert.deepEqual(api.calls.transcribeSeconds, [15, 15]);
   assert.equal(s.segments.length, 2);
   assert.equal(s.windows.length, 1);
   assert.equal(s.windows[0].status, 'done');

@@ -1,0 +1,427 @@
+/* Admin dashboard. Built on the shared tokens (base.css). Charts use one
+   data hue: the reference blue, validated (dataviz validator) on both
+   surfaces. It is not a verdict colour, so colour in the extension still
+   means a verdict; verdicts appear here only as their own stamps. */
+.viz {
+  --series-1: #257de0;
+  --grid: var(--line);
+}
+
+@media (prefers-color-scheme: dark) {
+  .viz {
+    --series-1: #338ced;
+  }
+}
+
+body {
+  min-height: 100vh;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 24px;
+  border-bottom: 1px solid var(--line);
+}
+
+.brand {
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.brand span {
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.who {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+main {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 20px 24px 48px;
+}
+
+/* ---- filter row ---- */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.range {
+  display: inline-flex;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.range legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.range label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: 13px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.range label + label {
+  border-left: 1px solid var(--line);
+}
+
+.range input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+.range label:has(input:checked) {
+  background: var(--ink);
+  color: var(--bg);
+  font-weight: 600;
+}
+
+.range label:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.range-text {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+#reload {
+  margin-left: auto;
+}
+
+.notice {
+  margin-top: 20px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.notice p + p,
+.notice p + pre,
+.notice pre + p {
+  margin-top: 8px;
+}
+
+.notice pre {
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  overflow-x: auto;
+  border-radius: 6px;
+  background: var(--bg);
+  font-size: 12.5px;
+}
+
+/* Refetch keeps the frame: the previous numbers stay, dimmed. */
+.content.loading {
+  opacity: 0.45;
+  transition: opacity 0.15s;
+}
+
+/* ---- headline ---- */
+.headline {
+  display: grid;
+  grid-template-columns: minmax(240px, 1fr) 2fr;
+  gap: 16px;
+  margin-top: 20px;
+}
+
+.hero,
+.card {
+  padding: 16px 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.label,
+.kpi dt {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.hero-value {
+  margin-top: 4px;
+  font-size: 48px;
+  font-weight: 650;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+}
+
+.sub {
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1px;
+  margin: 0;
+  overflow: hidden;
+  background: var(--line);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.kpi {
+  padding: 12px 14px;
+  background: var(--surface);
+}
+
+.kpi dd {
+  margin: 4px 0 0;
+  font-size: 22px;
+  font-weight: 650;
+}
+
+.kpi dd.sub {
+  margin-top: 2px;
+  font-size: 12.5px;
+  font-weight: 400;
+}
+
+/* ---- charts ---- */
+.charts,
+.cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.content > .card {
+  margin-top: 16px;
+}
+
+h2 {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+h2.second {
+  margin-top: 20px;
+}
+
+.chart {
+  position: relative;
+  margin-top: 10px;
+}
+
+.chart svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.chart svg:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+.axis text {
+  fill: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.grid line {
+  stroke: var(--grid);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.bar {
+  fill: var(--series-1);
+}
+
+.bar.on {
+  filter: brightness(1.18);
+}
+
+.hit {
+  fill: transparent;
+}
+
+.empty-chart {
+  padding: 28px 0;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.tip {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.12);
+  white-space: nowrap;
+  transform: translate(-50%, -100%);
+}
+
+.tip b {
+  display: block;
+  font-size: 13.5px;
+}
+
+.tip span {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.table-view {
+  margin-top: 8px;
+  font-size: 12.5px;
+}
+
+.table-view summary {
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.table-view table {
+  margin-top: 6px;
+}
+
+/* ---- verdict bars ---- */
+.hbars {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+
+.hbars li {
+  display: grid;
+  grid-template-columns: 112px 1fr;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 0;
+}
+
+.hbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.hbar i {
+  display: block;
+  height: 14px;
+  min-width: 0;
+  border-radius: 0 4px 4px 0;
+  background: var(--series-1);
+}
+
+.hbar span {
+  flex: none;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- tables ---- */
+table.data,
+.table-view table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 10px;
+  font-size: 13px;
+}
+
+.data th,
+.data td,
+.table-view th,
+.table-view td {
+  padding: 6px 8px 6px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+
+.data th,
+.table-view th {
+  font-weight: 600;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.data td.num,
+.data th.num,
+.table-view td.num,
+.table-view th.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.data td.email {
+  overflow-wrap: anywhere;
+}
+
+.data .none {
+  color: var(--muted);
+}
+
+.foot-note {
+  margin-top: 20px;
+  font-size: 12.5px;
+  color: var(--muted);
+  max-width: 80ch;
+}
+
+@media (max-width: 860px) {
+  .headline,
+  .charts,
+  .cols {
+    grid-template-columns: 1fr;
+  }
+  .kpis {
+    grid-template-columns: 1fr 1fr;
+  }
+  main {
+    padding: 16px;
+  }
+  .top {
+    padding: 12px 16px;
+  }
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}

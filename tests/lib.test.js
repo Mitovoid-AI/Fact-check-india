@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseJson3, parseTimedTextXml, buildWindows, formatClock, formatLines, toSeconds, contextStartIndex } from '../src/lib/transcript.js';
-import { parseJsonLoose } from '../src/lib/json.js';
+import { parseJsonLoose } from '../supabase/functions/_shared/json.js';
 import { normalizeClaims, findDuplicate, similarity } from '../src/lib/claims.js';
-import { normalizeVerdict, normalizeUrl } from '../src/lib/verdict.js';
+import { normalizeVerdict, normalizeUrl } from '../supabase/functions/_shared/grounding.js';
 import { scoreClaims } from '../src/lib/score.js';
 
 test('parseJson3 keeps text events and drops newline-only appends', () => {

@@ -9,42 +9,58 @@
   </head>
   <body>
     <main class="page">
-      <h1>Fact Check Live settings</h1>
-      <p class="lede">The extension sends video transcripts to AI models on OpenRouter, which search the web and judge each factual claim. You pay OpenRouter directly for what you use.</p>
+      <h1>Fact Check Live</h1>
+      <p class="lede">Each plan includes a number of minutes of video a month. Only the minutes you check count, and checking stops when they run out; nothing is charged beyond your plan.</p>
+
+      <section id="notConfigured" class="group" hidden>
+        <h2>Not connected to a server</h2>
+        <p class="help">This copy of the extension has no server address yet. Whoever set it up needs to fill in <code>src/config.js</code> (see "Set up the backend" in the README).</p>
+      </section>
+
+      <section id="accountSection" class="group" aria-labelledby="accountHead" hidden>
+        <h2 id="accountHead">Account</h2>
+        <form id="emailForm" novalidate>
+          <p class="help">We email you a sign-in code. No password needed.</p>
+          <label for="email">Email</label>
+          <div class="row">
+            <input id="email" type="email" autocomplete="email" spellcheck="false" required />
+            <button id="sendCode" class="primary small" type="submit">Email me a code</button>
+          </div>
+        </form>
+        <form id="codeForm" novalidate hidden>
+          <p id="codeHelp" class="help"></p>
+          <label for="code">Code from the email</label>
+          <div class="row">
+            <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" spellcheck="false" maxlength="10" required />
+            <button id="verifyCode" class="primary small" type="submit">Sign in</button>
+          </div>
+          <div class="row-links">
+            <button id="resendCode" class="link-btn small" type="button">Send a new code</button>
+            <button id="changeEmail" class="link-btn small" type="button">Use a different email</button>
+          </div>
+        </form>
+        <p id="legal" class="help" hidden></p>
+        <div id="signedIn" class="signed-in" hidden>
+          <p>Signed in as <b id="who"></b></p>
+          <button id="signOut" class="secondary small" type="button">Sign out</button>
+        </div>
+        <p id="accountStatus" class="status" role="status" aria-live="polite"></p>
+      </section>
+
+      <section id="planSection" class="group" aria-labelledby="planHead" hidden>
+        <h2 id="planHead">Plan</h2>
+        <p id="planNow" class="plan-now"></p>
+        <div class="meter" aria-hidden="true"><span id="planMeter"></span></div>
+        <p id="planResets" class="help"></p>
+        <p id="subLine" class="sub-line" hidden></p>
+        <ul id="planList" class="plans"></ul>
+        <button id="cancelSub" class="link-btn small" type="button" hidden>Cancel subscription</button>
+        <p id="planStatus" class="status" role="status" aria-live="polite"></p>
+      </section>
 
       <form id="form" novalidate>
-        <section class="group" aria-labelledby="keyHead">
-          <h2 id="keyHead">OpenRouter API key</h2>
-          <p class="help">Create one at <a href="https://openrouter.ai/settings/keys" target="_blank" rel="noopener noreferrer">openrouter.ai/settings/keys</a>. It is stored only in this browser and sent only to openrouter.ai.</p>
-          <div class="row">
-            <label class="visually-hidden" for="apiKey">API key</label>
-            <input id="apiKey" name="apiKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-or-v1-…" />
-            <button id="toggleKey" class="secondary small" type="button" aria-pressed="false">Show</button>
-            <button id="checkKey" class="secondary small" type="button">Check key</button>
-          </div>
-          <p id="keyStatus" class="status" role="status" aria-live="polite"></p>
-        </section>
-
-        <section class="group" aria-labelledby="modelHead">
-          <h2 id="modelHead">Models</h2>
-          <p class="help">Any OpenRouter model ID works. Browse them at <a href="https://openrouter.ai/models" target="_blank" rel="noopener noreferrer">openrouter.ai/models</a>. A stronger checking model gives better verdicts and costs more per claim.</p>
-
-          <label for="extractModel">Finds the claims in the transcript</label>
-          <input id="extractModel" name="extractModel" type="text" spellcheck="false" />
-
-          <label for="verifyModel">Checks each claim with web search</label>
-          <input id="verifyModel" name="verifyModel" type="text" spellcheck="false" />
-          <p class="help">Must support tool calling, because it runs OpenRouter's web search tool.</p>
-
-          <label for="sttModel">Transcribes audio (Audio mode only)</label>
-          <input id="sttModel" name="sttModel" type="text" spellcheck="false" />
-          <p class="help">A speech-to-text model from <a href="https://openrouter.ai/collections/speech-to-text-models" target="_blank" rel="noopener noreferrer">OpenRouter's speech-to-text list</a>.</p>
-
-          <button id="resetModels" class="link-btn" type="button">Restore default models</button>
-        </section>
-
         <section class="group" aria-labelledby="langHead">
-          <h2 id="langHead">Language and depth</h2>
+          <h2 id="langHead">Language</h2>
 
           <label for="audioLanguage">Spoken language (Audio mode)</label>
           <select id="audioLanguage" name="audioLanguage">
@@ -65,15 +81,6 @@
 
           <label for="explainLanguage">Write explanations in</label>
           <input id="explainLanguage" name="explainLanguage" type="text" />
-
-          <label for="maxSearches">Web searches allowed per claim</label>
-          <select id="maxSearches" name="maxSearches">
-            <option value="1">1 (cheapest, weakest evidence)</option>
-            <option value="2">2</option>
-            <option value="3">3 (default)</option>
-            <option value="4">4</option>
-            <option value="5">5 (most thorough)</option>
-          </select>
         </section>
 
         <div class="actions">
@@ -81,6 +88,12 @@
           <p id="saveStatus" class="status" role="status" aria-live="polite"></p>
         </div>
       </form>
+
+      <section id="adminSection" class="group" aria-labelledby="adminHead" hidden>
+        <h2 id="adminHead">Admin</h2>
+        <p class="help">Revenue, subscribers, usage and AI costs. Only accounts marked as admin can see it.</p>
+        <a class="secondary small button-link" href="../admin/admin.html" target="_blank">Open the admin dashboard</a>
+      </section>
     </main>
     <script type="module" src="options.js"></script>
   </body>

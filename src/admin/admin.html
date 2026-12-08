@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Fact Check Live admin</title>
+    <link rel="stylesheet" href="../shared/base.css" />
+    <link rel="stylesheet" href="admin.css" />
+  </head>
+  <body class="viz">
+    <header class="top">
+      <h1 class="brand">Fact Check Live <span>admin</span></h1>
+      <span id="who" class="who"></span>
+    </header>
+
+    <main>
+      <div class="filters">
+        <fieldset id="range" class="range">
+          <legend>Date range</legend>
+          <label><input type="radio" name="range" value="7" /> <span>7 days</span></label>
+          <label><input type="radio" name="range" value="30" checked /> <span>30 days</span></label>
+          <label><input type="radio" name="range" value="90" /> <span>90 days</span></label>
+          <label><input type="radio" name="range" value="365" /> <span>12 months</span></label>
+        </fieldset>
+        <span id="rangeText" class="range-text"></span>
+        <button id="reload" class="secondary small" type="button">Refresh</button>
+      </div>
+
+      <div id="notice" class="notice" role="alert" hidden></div>
+
+      <div id="content" class="content" hidden>
+        <section class="headline" aria-label="Revenue and usage">
+          <div class="hero">
+            <p class="label">Net revenue</p>
+            <p id="heroValue" class="hero-value"></p>
+            <p id="heroSub" class="sub"></p>
+          </div>
+          <dl id="kpis" class="kpis"></dl>
+        </section>
+
+        <section class="charts" aria-label="Over time">
+          <article class="card" id="chartRevenue">
+            <h2>Revenue charged</h2>
+            <p class="sub" data-sub></p>
+            <div class="chart"></div>
+          </article>
+          <article class="card" id="chartSignups">
+            <h2>New accounts</h2>
+            <p class="sub" data-sub></p>
+            <div class="chart"></div>
+          </article>
+          <article class="card" id="chartMinutes">
+            <h2>Minutes of video checked</h2>
+            <p class="sub" data-sub></p>
+            <div class="chart"></div>
+          </article>
+          <article class="card" id="chartCost">
+            <h2>AI cost</h2>
+            <p class="sub" data-sub></p>
+            <div class="chart"></div>
+          </article>
+        </section>
+
+        <section class="cols">
+          <article class="card">
+            <h2>Verdicts given</h2>
+            <p id="verdictSub" class="sub"></p>
+            <ul id="verdicts" class="hbars"></ul>
+          </article>
+          <article class="card">
+            <h2>Revenue by plan</h2>
+            <table id="byPlan" class="data"></table>
+            <h2 class="second">Subscriptions now</h2>
+            <table id="byStatus" class="data"></table>
+          </article>
+        </section>
+
+        <article class="card">
+          <h2>Heaviest users by AI cost</h2>
+          <p class="sub">Use this to spot accounts that cost more than they pay.</p>
+          <table id="topUsers" class="data"></table>
+        </article>
+
+        <p id="footNote" class="foot-note"></p>
+      </div>
+    </main>
+
+    <script type="module" src="admin.js"></script>
+  </body>
+</html>

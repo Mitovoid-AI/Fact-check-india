@@ -4,12 +4,16 @@ A Chrome extension that fact-checks a video while you watch it. It reads what is
 
 It works best on YouTube. On other sites it records the video's sound and transcribes it.
 
+Users sign in with an emailed code. Each plan includes a number of minutes of video a month: a small free allowance, then paid monthly plans through Razorpay. The AI calls run on your server (Supabase), with your OpenRouter key, so users never need a key of their own. Admins get a dashboard with revenue, subscriptions, usage and AI cost.
+
+Before anyone can use it, the server has to be set up once: see [Set up the backend](#set-up-the-backend).
+
 ## Install
 
 1. Get the code: `git clone https://github.com/Mitovoid-AI/Fact-check-india.git` (or download the ZIP from GitHub and unzip it).
 2. Open `chrome://extensions` and turn on **Developer mode** (top right).
 3. Click **Load unpacked** and choose the `Fact-check-india` folder (the one containing `manifest.json`).
-4. The settings page opens. Paste an OpenRouter API key (create one at [openrouter.ai/settings/keys](https://openrouter.ai/settings/keys)), press **Check key**, then **Save settings**.
+4. The settings page opens. Enter your email, press **Email me a code**, and type the 6-digit code from the email.
 5. Pin the extension (puzzle-piece icon in the toolbar, then the pin next to Fact Check Live).
 
 Chrome 116 or newer is required.
@@ -36,14 +40,23 @@ The box at the top scores the video so far: the share of checkable claims that h
 
 ### Captions or Audio
 
-- **Captions** (YouTube only, the default when a video has captions): the extension reads the whole caption track, then checks it about 90 seconds ahead of where you are watching. Verdicts are usually ready by the time the claim is spoken. Nothing past that window is checked, so you only pay for what you watch.
+- **Captions** (YouTube only, the default when a video has captions): the extension reads the whole caption track, then checks it about 90 seconds ahead of where you are watching. Verdicts are usually ready by the time the claim is spoken. Nothing past that window is checked, so only the minutes you watch are counted.
 - **Audio** (live streams, videos without captions, any other site): the extension records the video's sound in 15-second pieces and sends them to a speech-to-text model. Verdicts arrive about 30 to 60 seconds after the claim is spoken.
 
 On sites other than YouTube, Chrome asks once for permission to read pages. The extension only reads a page after you press Start checking on it.
 
-## Costs
+## Plans and minutes
 
-You pay OpenRouter directly. The panel's footer shows what this session cost, as OpenRouter reports it for each call.
+The settings page shows the current plan, the minutes used this month, the date they reset, and the plans on offer. **Choose** opens Razorpay's payment page in a new tab; the plan changes as soon as Razorpay confirms the first payment. **Cancel subscription** keeps the paid plan until the end of the month already paid for, then moves the account to Free.
+
+- A month is a calendar month in India time. Unused minutes don't carry over.
+- Captions mode counts the minutes of video checked (each window is about a minute). Audio mode counts the minutes recorded. Claim checks don't use minutes, but are limited to about 6 per minute checked so one account can't run up the bill.
+- When the minutes run out, checking stops with a message and a **See plans** button. Nothing is ever charged beyond the plan price.
+- The last window can go up to 2 minutes over the limit, because a window is counted when it starts.
+
+## Costs (for the operator)
+
+You pay OpenRouter for every user's checks; users pay you through their plan. Set plan prices so the minutes they include cover the AI cost, Razorpay's fee (about 2% plus GST on the fee for Indian cards and UPI) and your own tax. The admin dashboard shows the real AI cost per minute once people use it; use that number, not the estimate below.
 
 Rough estimates with the default models, from OpenRouter's price list on 8 December 2026:
 
@@ -53,32 +66,129 @@ Rough estimates with the default models, from OpenRouter's price list on 8 Decem
 | Checking one claim | same model, plus web search ($0.007 per search, up to 3 searches) | about $0.015 to $0.035 per claim |
 | Audio transcription | `elevenlabs/scribe-v2` | listed at $0.0000611 per unit; if that unit is a second of audio, about $0.22 per hour |
 
-How many claims a video has varies a lot. A dense speech can have a few dozen per hour, so expect roughly $0.50 to $2 per hour of video. These are estimates, not measurements: the per-session cost in the panel is the real number.
+How many claims a video has varies a lot. A dense speech can have a few dozen per hour, so expect roughly $0.50 to $2 (about ₹45 to ₹180) per hour of video. A plan of 10 hours a month could cost you ₹450 to ₹1,800 in AI alone. These are estimates, not measurements.
 
-To spend less: allow fewer web searches per claim in Settings. To get better verdicts: pick a stronger checking model (for example `anthropic/claude-sonnet-5.5`), which costs more per claim.
+To spend less: lower `MAX_SEARCHES` (web searches per claim). To get better verdicts: set a stronger `VERIFY_MODEL` (for example `anthropic/claude-sonnet-5.5`), which costs more per claim. Both are server settings, below.
 
 ## Settings
 
+Users can set:
+
 | Setting | Default | Notes |
 | --- | --- | --- |
-| Finds the claims | `google/gemini-3.8-flash` | Any OpenRouter chat model |
-| Checks each claim | `google/gemini-3.8-flash` | Must support tool calling (it uses OpenRouter's `openrouter:web_search` tool) |
-| Transcribes audio | `elevenlabs/scribe-v2` | Any model from OpenRouter's speech-to-text list |
 | Spoken language | Detect automatically | Setting it (for example Hindi) helps transcription |
 | Write explanations in | English | |
-| Web searches per claim | 3 | 1 to 5 |
 
-The key is stored in `chrome.storage.local`, on this computer only, and is sent only to `openrouter.ai`.
+The models and the number of web searches are set on the server (see [Server settings](#server-settings)), the same for everyone.
+
+## Set up the backend
+
+You need a [Supabase](https://supabase.com) project, a [Razorpay](https://razorpay.com) account with Subscriptions enabled, an [OpenRouter](https://openrouter.ai) key with credits, and the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started).
+
+### 1. Database and functions
+
+From the project folder:
+
+```
+supabase login
+supabase link --project-ref <your-project-ref>
+supabase db push
+supabase secrets set OPENROUTER_API_KEY=<key> RAZORPAY_KEY_ID=<key id> RAZORPAY_KEY_SECRET=<key secret> RAZORPAY_WEBHOOK_SECRET=<a long random string>
+supabase functions deploy
+```
+
+`db push` runs `supabase/migrations/`, which creates the tables, the Free plan (15 minutes a month) and every database function. `functions deploy` needs Docker running; without Docker, add `--use-api`. Supabase gives the functions `SUPABASE_URL` and the service key on its own.
+
+### 2. Sign-in emails
+
+In the Supabase dashboard, **Authentication > Emails > Templates**: in both **Magic link** and **Confirm sign up**, put the code in the email, for example `Your code is {{ .Token }}`. The extension asks for the 6-digit code; it doesn't use links.
+
+Supabase's built-in email sender only sends a couple of emails an hour, and only to your own team's addresses. Before real users sign up, set up your own SMTP server under **Authentication > Emails > SMTP Settings** (any transactional email service works).
+
+### 3. Plans in Razorpay
+
+1. In Razorpay, finish KYC and ask for **Subscriptions** to be enabled. Test mode works without KYC: use the test keys and test plans first.
+2. **Subscriptions > Plans > Create plan**: monthly, the price you want. Copy its `plan_...` id.
+3. Add the plan in the Supabase **SQL editor**:
+
+   ```sql
+   insert into public.plans (id, name, price_paise, minutes_per_month, razorpay_plan_id, sort)
+   values ('pro', 'Pro', 49900, 600, 'plan_XXXXXXXXXXXXXX', 1);
+   ```
+
+   `price_paise` is only what the extension shows (₹499 = 49900); Razorpay charges the price on its plan, so keep them the same. Change the free allowance with `update public.plans set minutes_per_month = 15 where id = 'free';`. To stop selling a plan, set `active = false` (people already on it keep it).
+4. **Account & Settings > Webhooks > Add new webhook**:
+   - URL: `https://<your-project-ref>.supabase.co/functions/v1/razorpay-webhook`
+   - Secret: the same `RAZORPAY_WEBHOOK_SECRET` you set above
+   - Events: all `subscription.*` events, and `refund.processed`
+
+Each subscription is set to renew for up to 120 months (`RAZORPAY_TOTAL_COUNT`), and stops sooner if the user cancels.
+
+### 4. Point the extension at your server
+
+Fill in `src/config.js`:
+
+```js
+export const CONFIG = Object.freeze({
+  supabaseUrl: 'https://<your-project-ref>.supabase.co',
+  supabaseKey: '<publishable key, sb_publishable_... (or the legacy anon key)>',
+  termsUrl: 'https://your-site/terms',
+  privacyUrl: 'https://your-site/privacy',
+});
+```
+
+The publishable key is meant to be public; the secret key never goes in the extension. If you use a custom Supabase domain, add it to `host_permissions` in `manifest.json`.
+
+Razorpay asks for a website with terms, privacy, refund and contact pages before it approves an account, so you'll need those pages anyway; the sign-in form links the first two.
+
+### 5. Make yourself an admin
+
+Sign in once from the extension's settings page, then in the SQL editor:
+
+```sql
+update public.profiles set is_admin = true where email = 'you@example.com';
+```
+
+Reload the settings page: an **Admin dashboard** link appears.
+
+### Server settings
+
+Set with `supabase secrets set NAME=value`, then redeploy the functions.
+
+| Name | Default | Notes |
+| --- | --- | --- |
+| `OPENROUTER_API_KEY` | (required) | Your OpenRouter key |
+| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | (required) | From Razorpay's API Keys page. Test keys start with `rzp_test_` |
+| `RAZORPAY_WEBHOOK_SECRET` | (required) | The webhook's secret |
+| `EXTRACT_MODEL` | `google/gemini-3.8-flash` | Finds the claims. Any OpenRouter chat model |
+| `VERIFY_MODEL` | `google/gemini-3.8-flash` | Checks each claim. Must support tool calling (it uses OpenRouter's `openrouter:web_search` tool) |
+| `STT_MODEL` | `elevenlabs/scribe-v2` | Transcribes audio. Any OpenRouter speech-to-text model |
+| `MAX_SEARCHES` | 3 | Web searches per claim, 1 to 5 |
+| `RAZORPAY_TOTAL_COUNT` | 120 | Most monthly charges in one subscription |
+
+The rupee rate used for AI cost on the dashboard is in the `app_config` table (`usd_inr`, 90 to start): `update public.app_config set value = '88' where key = 'usd_inr';`.
+
+## Admin dashboard
+
+Open it from the link at the bottom of Settings (admins only). Pick 7 days, 30 days, 90 days or 12 months. All dates are India time.
+
+- **Net revenue**: what Razorpay charged, minus refunds and Razorpay's fees. GST you owe on your own sales is not deducted.
+- **Monthly recurring revenue**, paying users and the share of accounts that pay, new accounts, minutes checked, AI cost (OpenRouter's reported cost in rupees) and margin (net revenue minus AI cost).
+- Charts of revenue, sign-ups, minutes and AI cost per day (per week or month for longer ranges). Hover or use the arrow keys for values; each chart has a table view.
+- Verdict counts, revenue by plan, subscriptions by status, and the accounts with the highest AI cost, to spot anyone costing more than they pay.
+
+The dashboard only reads from your database. Refunds, plan changes and cancellations for other users are done in the Razorpay dashboard; the webhook brings the result back.
 
 ## Limitations
 
 - **AI verdicts can be wrong.** The checker is told to prefer primary sources and to answer "Can't verify" when unsure. A verdict with no sources is changed to "Can't verify" automatically, and links the model cites that did not come from its web search are removed. Read the sources before repeating a verdict.
-- **Not yet run against the real OpenRouter API.** It was built from OpenRouter's documentation (December 2026) and tested end to end with mocked API responses, because there was no key at build time. The first real run is the first test of the prompts and of how the chosen models answer. If a model misbehaves, change it in Settings.
+- **Not yet run against the real services.** OpenRouter, Supabase and Razorpay were built from their documentation (December 2026) and tested with mocked responses: the database rules ran in a real Postgres (PGlite), and the extension was driven in a browser against a simulated server. Nothing has been deployed, no real email or payment has gone through, and the Edge Functions have not run on Supabase's Deno runtime. Test the whole flow with Razorpay test keys before taking real money. If a model misbehaves, change it in the server settings.
+- **Payments and tax are your responsibility.** Check with a CA whether you need GST registration (at ₹20 lakh turnover, or earlier in some cases) and what your refund policy must say. Razorpay decides whether to enable Subscriptions and UPI Autopay for your account.
 - **YouTube captions depend on YouTube's player internals.** The extension captures the caption file YouTube's own player downloads (fetching it directly is blocked by a token only the player has). This is not a public API and can break when YouTube changes its player. When it fails, the panel offers to switch to Audio.
 - **No speaker separation.** Captions don't say who is talking, so a claim quoted by an interviewer looks the same as one made by the politician. The extension names a speaker only when the title, description or transcript makes it clear.
 - **Transcription errors can produce wrong checks.** Auto-generated captions often get numbers and names wrong. The checker is told to answer "Can't verify" rather than "False" when the number looks misheard, but it won't always catch it.
 - **Audio mode can't record every video.** Videos embedded from another site inside an iframe, and DRM-protected videos, cannot be recorded. YouTube ads are skipped. Pieces recorded while you seek, or above 2.5× playback speed, are dropped.
-- **Keep the side panel open.** Checking runs in the panel. Closing it stops checking, and results are not saved.
+- **Keep the side panel open.** Checking runs in the panel. Closing it stops checking, and results are not saved (the minutes used stay used).
 - **The icon is a placeholder.** Replace the files in `icons/` with a real logo.
 
 ## Development
@@ -87,6 +197,6 @@ The key is stored in `chrome.storage.local`, on this computer only, and is sent 
 npm test
 ```
 
-This runs the unit tests (Node 20+, no dependencies). See `AGENTS.md` for how the extension is put together. The prompts live in `src/lib/prompts.js`.
+This runs the unit tests (Node 20+). Run `npm install` first to also run the database tests, which load the migration into PGlite, an in-process Postgres. See `AGENTS.md` for how the extension and server are put together. The prompts live in `supabase/functions/_shared/prompts.js`; redeploy the functions after changing them.
 
 After editing, click the reload button on the extension's card in `chrome://extensions`, then reload any open YouTube tabs.

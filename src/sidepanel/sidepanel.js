@@ -1,6 +1,8 @@
 // Side panel: finds the video in the current tab, runs a FactCheckSession for
 // it and renders the results. All model output is inserted as text, never HTML.
 import { loadSettings, onSettingsChanged } from '../lib/settings.js';
+import { CONFIG } from '../config.js';
+import { createBackend, chromeSessionStore, SESSION_KEY } from '../lib/backend.js';
 import { createApi } from '../lib/factcheck.js';
 import { FactCheckSession } from '../lib/session.js';
 import { parseJson3, parseTimedTextXml, formatClock } from '../lib/transcript.js';
@@ -14,12 +16,45 @@ const POLL_MS = 1000;
 const params = new URLSearchParams(location.search);
 const pinnedTab = params.has('tab') ? Number(params.get('tab')) : null;
 
+const backend = createBackend({ url: CONFIG.supabaseUrl, key: CONFIG.supabaseKey, store: chromeSessionStore() });
 let settings = await loadSettings();
-onSettingsChanged(async () => {
+// Kept in sync (no await needed) because start() must request the page
+// permission before awaiting anything.
+let signedIn = !!(await backend.getSession());
+let account = null; // plan and minutes used, as the server last reported them
+onSettingsChanged(async (changes) => {
   settings = await loadSettings();
+  if (changes[SESSION_KEY]) {
+    signedIn = !!changes[SESSION_KEY].newValue;
+    account = null;
+    refreshAccount();
+  }
   scheduleRender();
 });
-const api = createApi({ getSettings: () => settings });
+const api = createApi({
+  backend,
+  getSettings: () => settings,
+  onAccount: (a) => {
+    account = { ...account, ...a };
+    scheduleRender();
+  },
+});
+
+async function refreshAccount() {
+  if (!backend.configured || !signedIn) return;
+  try {
+    account = await backend.account();
+  } catch {
+    // Shown again on the next successful call; the server enforces the limits anyway.
+  }
+  scheduleRender();
+}
+refreshAccount();
+
+const outOfMinutes = () => !!account && account.seconds_used >= account.seconds_limit;
+const openSettings = () => chrome.runtime.openOptionsPage();
+const signInAction = { label: 'Sign in', run: openSettings };
+const plansAction = { label: 'See plans', run: openSettings };
 
 const $ = (id) => document.getElementById(id);
 const ui = {
@@ -230,8 +265,16 @@ const useAudioAction = { label: 'Use audio instead', run: () => { view.source = 
 
 async function start() {
   hideBanner();
-  if (!settings.apiKey) {
-    showBanner('Add your OpenRouter API key in Settings to start checking.', 'error', { label: 'Open settings', run: () => chrome.runtime.openOptionsPage() });
+  if (!backend.configured) {
+    showBanner('This copy of the extension is not connected to a server yet. See "Set up the backend" in the README.', 'error');
+    return;
+  }
+  if (!signedIn) {
+    showBanner('Sign in with your email to start checking.', 'error', signInAction);
+    return;
+  }
+  if (outOfMinutes()) {
+    showBanner(quotaText(), 'error', plansAction);
     return;
   }
   const tabId = view.tabId;
@@ -373,9 +416,20 @@ function el(tag, attrs = {}, ...children) {
   return node;
 }
 
-function money(usd) {
-  if (!usd) return '$0.00';
-  return usd < 0.01 ? `$${usd.toFixed(4)}` : `$${usd.toFixed(2)}`;
+const wholeMinutes = (seconds) => Math.floor(Math.max(0, seconds) / 60);
+
+function quotaText() {
+  const plan = account?.plan?.name ? `${account.plan.name} plan` : 'plan';
+  const resets = account?.resets_on ? ` It resets on ${new Date(`${account.resets_on}T00:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}.` : '';
+  return `You've used this month's ${wholeMinutes(account?.seconds_limit || 0)} minutes on the ${plan}. Upgrade for more.${resets}`;
+}
+
+function accountLine() {
+  if (!backend.configured) return 'Not connected to a server';
+  if (!signedIn) return 'Not signed in';
+  if (!account?.plan) return '';
+  const left = wholeMinutes(account.seconds_limit - account.seconds_used);
+  return `${account.plan.name} plan · ${left} of ${wholeMinutes(account.seconds_limit)} min left this month`;
 }
 
 function render() {
@@ -420,7 +474,7 @@ function render() {
   renderClaims(s, sessionHere);
   renderEmpty(s, sessionHere, running);
 
-  ui.costLine.textContent = s && s.cost > 0 ? `OpenRouter cost this session: ${money(s.cost)}` : '';
+  ui.costLine.textContent = accountLine();
 }
 
 function renderStatus(s, sessionHere, running) {
@@ -431,7 +485,7 @@ function renderStatus(s, sessionHere, running) {
   }
   if (!sessionHere || !s) return;
   if (s.status === 'error') {
-    ui.statusLine.append('Stopped because of an error.');
+    ui.statusLine.append(s.errorKind === 'quota' ? "Stopped: this month's minutes are used up." : 'Stopped because of an error.');
     return;
   }
   if (!running) {
@@ -456,7 +510,7 @@ function renderStatus(s, sessionHere, running) {
 function renderBanner(s, sessionHere) {
   let b = view.banner;
   if (!b && sessionHere && s?.status === 'error' && s.error) {
-    b = { text: s.error, kind: 'error', action: /key|credits/i.test(s.error) ? { label: 'Open settings', run: () => chrome.runtime.openOptionsPage() } : null };
+    b = { text: s.error, kind: 'error', action: s.errorKind === 'quota' ? plansAction : s.errorKind === 'auth' ? signInAction : null };
   } else if (!b && sessionHere && s?.running && view.audioError) {
     b = { text: view.audioError, kind: 'warn' };
   } else if (!b && sessionHere && s?.running && s.warning) {
@@ -622,11 +676,19 @@ function renderEmpty(s, sessionHere, running) {
   const st = view.state;
   const add = (...nodes) => ui.emptyState.append(...nodes);
 
-  if (!settings.apiKey) {
+  if (!backend.configured) {
+    add(el('p', { text: 'This copy of the extension is not connected to a server yet. Whoever set it up needs to follow "Set up the backend" in the README.' }));
+    return;
+  }
+  if (!signedIn) {
     add(
-      el('p', { text: 'To check claims, this extension needs an OpenRouter API key. You pay OpenRouter directly for what you use.' }),
-      el('button', { class: 'primary small', type: 'button', onclick: () => chrome.runtime.openOptionsPage(), text: 'Add API key' })
+      el('p', { text: 'Sign in with your email to start checking. Each month includes free minutes of video.' }),
+      el('button', { class: 'primary small', type: 'button', onclick: openSettings, text: 'Sign in' })
     );
+    return;
+  }
+  if (outOfMinutes() && !(running && sessionHere)) {
+    add(el('p', { text: quotaText() }), el('button', { class: 'primary small', type: 'button', onclick: openSettings, text: 'See plans' }));
     return;
   }
   if (running && sessionHere) {

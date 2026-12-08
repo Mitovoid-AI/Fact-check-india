@@ -6,5 +6,8 @@
   "description": "Chrome extension that fact-checks claims in videos as they play.",
   "scripts": {
     "test": "node --test \"tests/*.test.js\""
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.2"
   }
 }

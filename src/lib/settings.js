@@ -1,13 +1,12 @@
 // Settings live in chrome.storage.local: they stay on this machine and are not synced.
+// Models and search depth are chosen on the server (Edge Function secrets).
 export const DEFAULTS = Object.freeze({
-  apiKey: '',
-  extractModel: 'google/gemini-3.8-flash',
-  verifyModel: 'google/gemini-3.8-flash',
-  sttModel: 'elevenlabs/scribe-v2',
   explainLanguage: 'English',
   audioLanguage: '', // ISO-639-1 code, '' = auto-detect
-  maxSearches: 3,
 });
+
+// Left over from the version where users pasted their own OpenRouter key.
+export const LEGACY_KEYS = Object.freeze(['apiKey', 'extractModel', 'verifyModel', 'sttModel', 'maxSearches']);
 
 export async function loadSettings() {
   const stored = await chrome.storage.local.get(Object.keys(DEFAULTS));

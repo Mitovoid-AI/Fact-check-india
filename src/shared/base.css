@@ -58,6 +58,11 @@
   box-sizing: border-box;
 }
 
+/* A class that sets display must not un-hide an element marked hidden. */
+[hidden] {
+  display: none !important;
+}
+
 html,
 body {
   margin: 0;

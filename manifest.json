@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Fact Check Live",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Checks the factual claims in a YouTube (or other) video while it plays, with a verdict and sources for each.",
   "minimum_chrome_version": "116",
   "icons": {
@@ -31,7 +31,7 @@
   "permissions": ["sidePanel", "storage", "scripting"],
   "host_permissions": [
     "https://www.youtube.com/*",
-    "https://openrouter.ai/*"
+    "https://*.supabase.co/*"
   ],
   "optional_host_permissions": ["<all_urls>"],
   "content_scripts": [

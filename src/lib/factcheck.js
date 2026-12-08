@@ -1,66 +1,45 @@
-// The three model calls the session needs, wired to OpenRouter.
-import { chat, transcribe, OpenRouterError } from './openrouter.js';
-import { parseJsonLoose } from './json.js';
-import { extractMessages, verifyMessages, EXTRACT_SCHEMA } from './prompts.js';
-import { normalizeVerdict } from './verdict.js';
+// The three model calls the session needs. They go to the Fact Check Live
+// server (the factcheck Edge Function), which holds the AI key, builds the
+// prompts and counts usage against the user's plan.
+import { BackendError } from './backend.js';
 
-const today = () => new Date().toISOString().slice(0, 10);
+export function createApi({ backend, getSettings, onAccount }) {
+  const settings = () => (typeof getSettings === 'function' ? getSettings() : getSettings) || {};
 
-export function createApi({ getSettings, fetchImpl } = {}) {
-  const settings = () => (typeof getSettings === 'function' ? getSettings() : getSettings);
-
-  async function extractClaims({ video, contextLines, newLines, maxClaims = 5, signal }) {
-    const s = settings();
-    const messages = extractMessages({ video, contextLines, newLines, maxClaims });
-    const base = { apiKey: s.apiKey, model: s.extractModel, messages, temperature: 0.2, maxTokens: 2000, signal, fetchImpl };
-    let res;
+  async function call(body, signal) {
     try {
-      res = await chat({ ...base, responseFormat: EXTRACT_SCHEMA });
+      const data = (await backend.callFunction('factcheck', body, { signal })) || {};
+      if (data.account) onAccount?.(data.account);
+      return data;
     } catch (e) {
-      // Some providers reject strict JSON schemas; the prompt alone asks for JSON.
-      if (e instanceof OpenRouterError && e.kind === 'bad_request') res = await chat(base);
-      else throw e;
+      if (e?.account) onAccount?.(e.account);
+      throw e;
     }
-    let parsed;
-    try {
-      parsed = parseJsonLoose(res.content);
-    } catch {
-      throw new OpenRouterError('The claim-finding model did not return valid JSON.', { kind: 'bad_output' });
-    }
-    return { claims: parsed, cost: res.cost };
+  }
+
+  async function extractClaims({ video, contextLines, newLines, seconds, signal }) {
+    const data = await call({ task: 'extract', video, contextLines, newLines, seconds }, signal);
+    return { claims: data.claims, cost: 0 };
   }
 
   async function verifyClaim({ claim, video, signal }) {
-    const s = settings();
-    const messages = verifyMessages({ claim, video, language: s.explainLanguage, today: today() });
-    const tools = [
+    const data = await call(
       {
-        type: 'openrouter:web_search',
-        parameters: { max_results: 5, max_uses: Math.max(1, Number(s.maxSearches) || 3) },
+        task: 'verify',
+        video,
+        claim: { claim: claim.claim, quote: claim.quote || '', speaker: claim.speaker || null },
+        language: settings().explainLanguage,
       },
-    ];
-    let cost = 0;
-    let lastErr;
-    // One retry when the answer is not parseable JSON.
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const res = await chat({ apiKey: s.apiKey, model: s.verifyModel, messages, tools, temperature: 0.1, maxTokens: 2500, signal, fetchImpl });
-      cost += res.cost;
-      try {
-        const raw = parseJsonLoose(res.content);
-        return { result: normalizeVerdict(raw, res.annotations), cost };
-      } catch (e) {
-        lastErr = e;
-      }
-    }
-    const err = new OpenRouterError(`The checking model did not return a usable answer (${lastErr?.message || 'no JSON'}).`, { kind: 'bad_output' });
-    err.cost = cost;
-    throw err;
+      signal
+    );
+    if (!data.result) throw new BackendError('The server returned no verdict.', { kind: 'bad_output' });
+    return { result: data.result, cost: 0 };
   }
 
-  async function transcribeChunk({ base64, format, signal }) {
-    const s = settings();
-    return transcribe({ apiKey: s.apiKey, model: s.sttModel, base64, format, language: s.audioLanguage || undefined, signal, fetchImpl });
+  async function transcribe({ base64, format, seconds, signal }) {
+    const data = await call({ task: 'transcribe', base64, format, seconds, language: settings().audioLanguage || undefined }, signal);
+    return { text: typeof data.text === 'string' ? data.text : '', cost: 0 };
   }
 
-  return { extractClaims, verifyClaim, transcribe: transcribeChunk };
+  return { extractClaims, verifyClaim, transcribe };
 }

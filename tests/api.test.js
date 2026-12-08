@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { request, classifyError, chat, OpenRouterError } from '../src/lib/openrouter.js';
-import { createApi } from '../src/lib/factcheck.js';
+import { request, classifyError, chat, OpenRouterError } from '../supabase/functions/_shared/openrouter.js';
+import { createChecker } from '../supabase/functions/_shared/checker.js';
 
 function jsonResponse(status, body, headers = {}) {
   return {
@@ -29,8 +29,6 @@ const SETTINGS = {
   extractModel: 'test/extract',
   verifyModel: 'test/verify',
   sttModel: 'test/stt',
-  explainLanguage: 'English',
-  audioLanguage: 'hi',
   maxSearches: 3,
 };
 
@@ -88,7 +86,7 @@ test('extractClaims asks for a JSON schema and falls back without it on a 400', 
     jsonResponse(400, { error: { code: 400, message: 'Invalid schema for response_format' } }),
     jsonResponse(200, { choices: [{ message: { content: '```json\n' + JSON.stringify(claims) + '\n```' } }], usage: { cost: 0.001 } }),
   ]);
-  const api = createApi({ getSettings: () => SETTINGS, fetchImpl: f });
+  const api = createChecker({ config: SETTINGS, fetchImpl: f });
   const r = await api.extractClaims({ video: { title: 'Speech', publishDate: '2026-02-24' }, contextLines: '', newLines: '[0:05] exports doubled', maxClaims: 5 });
   assert.deepEqual(r.claims, claims);
   assert.equal(r.cost, 0.001);
@@ -114,8 +112,8 @@ test('verifyClaim sends the web search tool and grounds sources in annotations',
       usage: { cost: 0.02 },
     }),
   ]);
-  const api = createApi({ getSettings: () => SETTINGS, fetchImpl: f });
-  const r = await api.verifyClaim({ claim: { claim: 'Exports doubled between 2014 and 2024.', quote: 'exports doubled', speaker: 'Minister X' }, video: { title: 'Speech', channel: 'News', publishDate: '2026-02-24' } });
+  const api = createChecker({ config: SETTINGS, fetchImpl: f });
+  const r = await api.verifyClaim({ claim: { claim: 'Exports doubled between 2014 and 2024.', quote: 'exports doubled', speaker: 'Minister X' }, video: { title: 'Speech', channel: 'News', publishDate: '2026-02-24' }, language: 'English' });
   assert.equal(r.result.verdict, 'misleading');
   assert.equal(r.result.sources.length, 1);
   assert.equal(r.cost, 0.02);
@@ -130,15 +128,15 @@ test('verifyClaim sends the web search tool and grounds sources in annotations',
 test('verifyClaim retries once on unparseable output, then fails with the cost attached', async () => {
   const bad = jsonResponse(200, { choices: [{ message: { content: 'I could not decide.' } }], usage: { cost: 0.01 } });
   const f = mockFetch([bad, bad]);
-  const api = createApi({ getSettings: () => SETTINGS, fetchImpl: f });
+  const api = createChecker({ config: SETTINGS, fetchImpl: f });
   await assert.rejects(api.verifyClaim({ claim: { claim: 'x is y in 2020' }, video: {} }), (e) => e.kind === 'bad_output' && Math.abs(e.cost - 0.02) < 1e-9);
   assert.equal(f.calls.length, 2);
 });
 
 test('transcribe posts base64 audio to the speech-to-text endpoint', async () => {
   const f = mockFetch([jsonResponse(200, { text: 'namaste', usage: { cost: 0.0009 } })]);
-  const api = createApi({ getSettings: () => SETTINGS, fetchImpl: f });
-  const r = await api.transcribe({ base64: 'AAAA', format: 'webm' });
+  const api = createChecker({ config: SETTINGS, fetchImpl: f });
+  const r = await api.transcribe({ base64: 'AAAA', format: 'webm', language: 'hi' });
   assert.equal(r.text, 'namaste');
   assert.match(f.calls[0].url, /\/audio\/transcriptions$/);
   assert.deepEqual(f.calls[0].body, { model: 'test/stt', input_audio: { data: 'AAAA', format: 'webm' }, language: 'hi' });
