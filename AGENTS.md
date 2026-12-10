@@ -1,6 +1,6 @@
 # AGENTS.md: Fact Check Live
 
-Chrome extension (Manifest V3, plain ES modules, no build step) that fact-checks claims in a playing video and shows verdicts with sources in Chrome's side panel. Users sign in by emailed code and get a monthly allowance of video minutes from their plan (Free, or a paid Razorpay subscription). Every AI call goes through a Supabase Edge Function that holds the OpenRouter key and meters usage. Admins see revenue and usage on a dashboard page inside the extension.
+Chrome extension (Manifest V3, plain ES modules, no build step) that fact-checks claims in a playing YouTube video and shows verdicts with sources in Chrome's side panel. Users sign in by emailed code and get a monthly allowance of video minutes from their plan (Free, or a paid Razorpay subscription). Every AI call goes through a Supabase Edge Function that holds the OpenRouter key and meters usage. Admins see revenue and usage on a dashboard page inside the extension.
 
 Keep this file in sync when an architectural decision below changes.
 
@@ -37,7 +37,10 @@ supabase/
                          handlers, openrouter.js, prompts.js, checker.js, grounding.js,
                          razorpay.js, supa.js, http.js, env.js
 tests/                   node:test tests (npm test); sql.test.js runs the migration in PGlite
-icons/                   Placeholder icon (to be replaced)
+icons/                   Extension icons, 16-128 px (SVG sources in store/images/)
+scripts/pack.mjs         npm run pack: zips manifest.json, src/ and icons/ into dist/ for the Chrome Web Store
+store/                   Store listing text, permission reasons, data-use answers; privacy policy and terms drafts;
+                         images/: icon SVG sources (icon-16.svg is the thicker 16 px version), promo tile
 ```
 
 ## Data flow
@@ -45,7 +48,7 @@ icons/                   Placeholder icon (to be replaced)
 1. The user presses Start in the side panel. It refuses before doing anything if the extension isn't configured, the user isn't signed in, or the month's minutes are used up. The panel targets the active tab (or `?tab=<id>` when opened as a page, used by tests).
 2. Transcript source:
    - **Captions (YouTube):** `yt-main.js` hooks `fetch`/XHR at `document_start` and keeps every `/api/timedtext` response the player gets. Direct fetches of caption URLs return empty because YouTube requires a PO token only the player has. Order of attempts: an already captured response; re-fetching a caption URL the player used (from the hook or `performance.getEntriesByType('resource')`, since those URLs carry the token); the plain track URL; telling the player to load the track (`setOption('captions','track',…)`, then `toggleSubtitles`) and waiting for the request. The player's caption on/off state is restored afterwards.
-   - **Audio (live streams, no captions, other sites):** `content.js` records `video.captureStream()` audio with `MediaRecorder` (WebM/Opus, 32 kbps). It restarts the recorder every 15 s, so each chunk is a standalone file. It drops chunks spanning a seek or an ad, or with odd timing. Chunks go to the panel via `runtime.sendMessage`, then to the factcheck function (`task: 'transcribe'`), which calls OpenRouter `/audio/transcriptions`. Recording stops if the panel stops listening.
+   - **Audio (YouTube live streams and videos without captions):** `content.js` records `video.captureStream()` audio with `MediaRecorder` (WebM/Opus, 32 kbps). It restarts the recorder every 15 s, so each chunk is a standalone file. It drops chunks spanning a seek or an ad, or with odd timing. Chunks go to the panel via `runtime.sendMessage`, then to the factcheck function (`task: 'transcribe'`), which calls OpenRouter `/audio/transcriptions`. Recording stops if the panel stops listening.
 3. `FactCheckSession` cuts the transcript into windows (captions: ~60 s, at sentence ends; audio: every ~28 s of speech, or when the video pauses). For each window, the panel calls the factcheck function (`task: 'extract'`, with the window's length in seconds) and the extraction model returns check-worthy claims as standalone English sentences with timestamps. The previous 30 s of transcript is sent as context only.
 4. Each claim is verified (`task: 'verify'`) by the checking model with the `openrouter:web_search` server tool (`max_results` 5, `max_uses` = setting). The user message is short and claim-first because search queries are built from it. Repeated claims (similar wording and the same numbers) are checked once.
 5. `normalizeVerdict` (server side, `_shared/grounding.js`) grounds the answer: an unknown verdict becomes `unverifiable`; sources not present in the response's `url_citation` annotations are dropped; a non-`unverifiable` verdict with no sources is downgraded to `unverifiable`/low.
@@ -89,6 +92,7 @@ icons/                   Placeholder icon (to be replaced)
 - **OpenRouter only:** one key covers claim finding, web-grounded checking and speech-to-text. Defaults (`google/gemini-3.8-flash` for both chat steps, `elevenlabs/scribe-v2` for STT) were picked from OpenRouter's live model list on 2026-12-08.
 - **Server tool over the `web` plugin:** OpenRouter deprecated `plugins: [{id: "web"}]` in favour of `tools: [{type: "openrouter:web_search"}]`, which also lets the model search more than once.
 - **Labels, not a per-claim percentage:** model confidence is not calibrated. The only percentage is the video-level share of checkable claims that held up.
+- **YouTube only (2026-12-10):** for the first Chrome Web Store release, the optional `<all_urls>` permission and the panel's other-sites path (asking for the permission, injecting into all frames, picking the frame with the biggest video) were removed, because broad host permissions mean a slower, stricter review. `content.js` still copes with non-YouTube pages but is never injected into them. The removed code is in commit b2762cc.
 - **Pipeline in the side panel page, not the service worker:** MV3 service workers are suspended when idle, and the panel is open while checking anyway.
 
 ## Testing

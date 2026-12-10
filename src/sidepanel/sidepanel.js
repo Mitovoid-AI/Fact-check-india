@@ -128,36 +128,12 @@ async function tabUrl(tabId) {
   }
 }
 
+// YouTube only: the extension has no permission to read other sites.
 const isYouTubeUrl = (url) => /^https:\/\/(www\.)?youtube\.com\//.test(url || '');
-const isRestrictedUrl = (url) =>
-  /^(chrome|edge|about|chrome-extension|devtools|view-source|file):/i.test(url || '') ||
-  /^https:\/\/(chromewebstore\.google\.com|chrome\.google\.com\/webstore)/i.test(url || '');
 
 async function injectYouTube(tabId) {
   await chrome.scripting.executeScript({ target: { tabId }, files: ['src/content/yt-main.js'], world: 'MAIN' });
   await chrome.scripting.executeScript({ target: { tabId }, files: ['src/content/content.js'] });
-}
-
-async function injectAllFrames(tabId) {
-  await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, files: ['src/content/content.js'] });
-}
-
-// For pages with iframes: pick the frame holding the biggest playing video.
-async function findVideoFrame(tabId) {
-  const results = await chrome.scripting.executeScript({
-    target: { tabId, allFrames: true },
-    func: () => {
-      let best = 0;
-      for (const v of document.querySelectorAll('video')) {
-        const r = v.getBoundingClientRect();
-        best = Math.max(best, r.width * r.height * (v.paused ? 1 : 3) * (v.readyState > 0 ? 1 : 0.1));
-      }
-      return best;
-    },
-  });
-  let pick = null;
-  for (const r of results || []) if (r.result > 0 && (!pick || r.result > pick.result)) pick = r;
-  return pick ? pick.frameId : null;
 }
 
 // ---------- polling the video ----------
@@ -279,37 +255,19 @@ async function start() {
   }
   const tabId = view.tabId;
   if (tabId == null) return;
-  // Decide from what is already known: Chrome only shows the permission
-  // prompt if it is requested right after the click, before other awaits.
-  const url = view.tabUrl;
-  const isYT = isYouTubeUrl(url) || !!view.state?.isYouTube;
+  if (!isYouTubeUrl(view.tabUrl) && !view.state?.isYouTube) {
+    showBanner('Fact Check Live works on YouTube. Open a video on youtube.com, then press Start checking.', 'error');
+    return;
+  }
   view.starting = true;
   view.startStep = 'Looking for the video…';
   scheduleRender();
   try {
-    if (isRestrictedUrl(url)) throw new UserError("Chrome doesn't let extensions read this page.");
-    if (!isYT) {
-      const granted = await chrome.permissions.request({ origins: ['<all_urls>'] });
-      if (!granted) throw new UserError('Without permission to read this page the extension cannot find its video. YouTube works without it.');
-    }
     try {
-      if (isYT) {
-        if (!(await sendToTab(tabId, { type: 'state' }, 0))) await injectYouTube(tabId);
-        view.frameId = 0;
-      } else {
-        await injectAllFrames(tabId);
-        let frame = null;
-        try {
-          frame = await findVideoFrame(tabId);
-        } catch {
-          frame = 0;
-        }
-        if (frame == null) throw new UserError('No video found on this page. Start playing the video, then try again.');
-        view.frameId = frame;
-      }
+      if (!(await sendToTab(tabId, { type: 'state' }, 0))) await injectYouTube(tabId);
+      view.frameId = 0;
     } catch (e) {
-      if (e instanceof UserError) throw e;
-      throw new UserError(/cannot access|cannot be scripted|chrome:\/\//i.test(e.message) ? "Chrome doesn't let extensions read this page." : `Could not read this page: ${e.message}`);
+      throw new UserError(`Could not read this page: ${e.message}`);
     }
 
     const st = await sendToTab(tabId, { type: 'state' }, view.frameId);
@@ -457,14 +415,13 @@ function render() {
   }
   if (running) ui.sourceHint.textContent = '';
   else if (st?.isYouTube && !capOk && view.info) ui.sourceHint.textContent = view.info.isLive ? 'Live stream: audio is transcribed as it plays.' : 'No captions on this video: audio will be transcribed.';
-  else if (st && !st.isYouTube) ui.sourceHint.textContent = 'Outside YouTube, the video sound is transcribed.';
   else if (source === 'audio' && capOk) ui.sourceHint.textContent = 'Audio costs a little more than captions but can be more accurate.';
   else ui.sourceHint.textContent = '';
 
   // Buttons
   ui.startBtn.hidden = running;
   ui.stopBtn.hidden = !running;
-  ui.startBtn.disabled = view.starting || view.tabId == null;
+  ui.startBtn.disabled = view.starting || view.tabId == null || !(isYouTubeUrl(view.tabUrl) || st?.isYouTube);
   const resumable = s && !running && view.sessionKey === st?.videoKey && sessionHere;
   ui.startBtn.textContent = view.starting ? 'Starting…' : resumable ? 'Resume checking' : 'Start checking';
 
@@ -701,10 +658,6 @@ function renderEmpty(s, sessionHere, running) {
     add(el('p', { text: 'No claims checked yet.' }));
     return;
   }
-  if (isRestrictedUrl(view.tabUrl)) {
-    add(el('p', { text: "Chrome doesn't let extensions read this page. Open a video page to check it." }));
-    return;
-  }
   if (st?.hasVideo) {
     add(el('p', { text: 'Press Start checking. Each claim appears here when the video reaches it, with a verdict and the sources behind it.' }));
     return;
@@ -713,7 +666,7 @@ function renderEmpty(s, sessionHere, running) {
     add(el('p', { text: 'Open a YouTube video to check it.' }));
     return;
   }
-  add(el('p', { text: 'YouTube videos work best. On other sites, press Start checking while the video plays; Chrome will ask once for permission to read the page.' }));
+  add(el('p', { text: 'Fact Check Live works on YouTube. Open a video on youtube.com to check it.' }));
 }
 
 // ---------- wiring ----------
