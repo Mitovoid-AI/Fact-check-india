@@ -50,7 +50,7 @@ AI verdicts can be wrong. The checker prefers primary sources and answers "Can't
 Fact Check Live is not affiliated with YouTube or Google.
 
 Privacy policy: https://mitovoid-ai.github.io/Fact-check-india/privacy.html
-Support: ashu2003roy@gmail.com
+Support: mitovoid.contact@gmail.com
 ```
 
 ### Category and language
