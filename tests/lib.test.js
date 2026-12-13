@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseJson3, parseTimedTextXml, buildWindows, formatClock, formatLines, toSeconds, contextStartIndex } from '../src/lib/transcript.js';
+import { parseJson3, parseTimedTextXml, buildWindows, formatClock, formatLines, toSeconds, contextStartIndex, hasCaptionsIn } from '../src/lib/transcript.js';
 import { parseJsonLoose } from '../supabase/functions/_shared/json.js';
 import { normalizeClaims, findDuplicate, similarity } from '../src/lib/claims.js';
 import { normalizeVerdict, normalizeUrl } from '../supabase/functions/_shared/grounding.js';
@@ -60,6 +60,17 @@ test('formatLines and contextStartIndex', () => {
   assert.equal(contextStartIndex(segs, 4, 25), 2);
   assert.equal(contextStartIndex(segs, 0, 25), 0);
   assert.equal(contextStartIndex(segs, 6, 25), 4);
+});
+
+test('hasCaptionsIn matches the base language and treats no choice as a match', () => {
+  // A Hindi speech that YouTube auto-captioned as Bangla: no Hindi captions.
+  assert.equal(hasCaptionsIn([{ languageCode: 'bn', kind: 'asr' }], 'hi'), false);
+  assert.equal(hasCaptionsIn([{ languageCode: 'hi-IN', kind: '' }], 'hi'), true);
+  assert.equal(hasCaptionsIn([{ languageCode: 'en', kind: 'asr' }, { languageCode: 'hi', kind: '' }], 'hi'), true);
+  assert.equal(hasCaptionsIn([{ languageCode: 'EN-us', kind: '' }], 'en'), true);
+  assert.equal(hasCaptionsIn([{ languageCode: 'bn', kind: 'asr' }], ''), true);
+  assert.equal(hasCaptionsIn([], 'hi'), false);
+  assert.equal(hasCaptionsIn(undefined, 'hi'), false);
 });
 
 test('parseJsonLoose handles fences, prose and braces inside strings', () => {

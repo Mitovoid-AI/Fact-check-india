@@ -76,7 +76,7 @@ Users can set:
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| Spoken language | Detect automatically | Setting it (for example Hindi) helps transcription |
+| Spoken language | Detect automatically | Setting it (for example Hindi) helps transcription, and a video without captions in that language is transcribed from its audio |
 | Write explanations in | English | |
 
 The models and the number of web searches are set on the server (see [Server settings](#server-settings)), the same for everyone.

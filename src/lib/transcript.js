@@ -135,3 +135,13 @@ export function toSeconds(value) {
   if (parts.some((p) => !Number.isFinite(p))) return NaN;
   return parts.reduce((acc, p) => acc * 60 + p, 0);
 }
+
+// True when a caption track is in `lang` ("hi" matches "hi" and "hi-IN").
+// No language chosen means any track will do. YouTube sometimes labels its
+// auto captions with the wrong language (a Hindi speech captioned as Bangla),
+// so a video without captions in the chosen language is transcribed instead.
+export function hasCaptionsIn(tracks, lang) {
+  if (!lang) return true;
+  const base = (code) => String(code || '').split('-')[0].toLowerCase();
+  return (tracks || []).some((t) => base(t.languageCode) === base(lang));
+}

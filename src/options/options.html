@@ -62,8 +62,8 @@
         <section class="group" aria-labelledby="langHead">
           <h2 id="langHead">Language</h2>
 
-          <label for="audioLanguage">Spoken language (Audio mode)</label>
-          <select id="audioLanguage" name="audioLanguage">
+          <label for="audioLanguage">Spoken language</label>
+          <select id="audioLanguage" name="audioLanguage" aria-describedby="audioLanguageHelp">
             <option value="">Detect automatically</option>
             <option value="en">English</option>
             <option value="hi">Hindi</option>
@@ -78,6 +78,7 @@
             <option value="pt">Portuguese</option>
             <option value="ar">Arabic</option>
           </select>
+          <p id="audioLanguageHelp" class="help">A video without captions in this language is transcribed from its audio instead, since YouTube sometimes labels its captions with the wrong language. Leave it on Detect automatically if you watch videos in more than one language.</p>
 
           <label for="explainLanguage">Write explanations in</label>
           <input id="explainLanguage" name="explainLanguage" type="text" />

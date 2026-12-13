@@ -5,7 +5,7 @@ import { CONFIG } from '../config.js';
 import { createBackend, chromeSessionStore, SESSION_KEY } from '../lib/backend.js';
 import { createApi } from '../lib/factcheck.js';
 import { FactCheckSession } from '../lib/session.js';
-import { parseJson3, parseTimedTextXml, formatClock } from '../lib/transcript.js';
+import { parseJson3, parseTimedTextXml, formatClock, hasCaptionsIn } from '../lib/transcript.js';
 import { scoreClaims } from '../lib/score.js';
 import { VERDICTS, VERDICT_LABEL } from '../lib/verdict.js';
 
@@ -198,9 +198,22 @@ async function poll() {
 
 // ---------- starting and stopping ----------
 
+// False when the user set a spoken language and the video has no captions in it.
+function captionsInSpokenLanguage() {
+  return hasCaptionsIn(view.info?.tracks, settings.audioLanguage);
+}
+
+function languageName(code) {
+  try {
+    return new Intl.DisplayNames(['en'], { type: 'language' }).of(code) || code;
+  } catch {
+    return code;
+  }
+}
+
 function defaultSource() {
   const tracks = view.info?.tracks || [];
-  if (view.state?.isYouTube && tracks.length && !view.info?.isLive) return 'captions';
+  if (view.state?.isYouTube && tracks.length && !view.info?.isLive && captionsInSpokenLanguage()) return 'captions';
   return 'audio';
 }
 
@@ -292,7 +305,7 @@ async function start() {
     if (mode === 'captions') {
       view.startStep = 'Loading captions…';
       scheduleRender();
-      const cap = await sendToTab(tabId, { type: 'captions' }, 0);
+      const cap = await sendToTab(tabId, { type: 'captions', lang: settings.audioLanguage || undefined }, 0);
       if (!cap || cap.error) throw new UserError(captionErrorText(cap?.error), useAudioAction);
       const segments = cap.json ? parseJson3(cap.json) : parseTimedTextXml(cap.xml || '');
       if (!segments.length) throw new UserError('The captions for this video are empty.', useAudioAction);
@@ -415,6 +428,7 @@ function render() {
   }
   if (running) ui.sourceHint.textContent = '';
   else if (st?.isYouTube && !capOk && view.info) ui.sourceHint.textContent = view.info.isLive ? 'Live stream: audio is transcribed as it plays.' : 'No captions on this video: audio will be transcribed.';
+  else if (source === 'audio' && capOk && !captionsInSpokenLanguage()) ui.sourceHint.textContent = `This video has no ${languageName(settings.audioLanguage)} captions, so its audio will be transcribed. Choose Captions to use its captions anyway.`;
   else if (source === 'audio' && capOk) ui.sourceHint.textContent = 'Audio costs a little more than captions but can be more accurate.';
   else ui.sourceHint.textContent = '';
 
