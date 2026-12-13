@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fact Check Live: fact-check YouTube videos as you watch</title>
+  <meta name="description" content="A Chrome extension that checks the factual claims in a YouTube video while it plays, with a verdict and sources for each.">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+  <header class="site">
+    <div class="wrap">
+      <a class="brand" href="./"><img src="icon.svg" alt="">Fact Check Live</a>
+      <nav class="site" aria-label="Site">
+        <ul>
+          <li><a href="./" aria-current="page">Home</a></li>
+          <li><a href="#pricing">Pricing</a></li>
+          <li><a href="privacy.html">Privacy</a></li>
+          <li><a href="terms.html">Terms</a></li>
+          <li><a href="refund.html">Refunds</a></li>
+          <li><a href="contact.html">Contact</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <h1>Fact Check Live</h1>
+    <p class="lead">A Chrome extension that checks the factual claims in a YouTube video while it plays, and shows a verdict with its sources for each one, next to the video.</p>
+    <p>Coming soon to the Chrome Web Store.</p>
+
+    <h2>How it works</h2>
+    <ul>
+      <li><strong>It listens to what is said.</strong> On videos with captions it reads them about 90 seconds ahead of where you are, so verdicts are usually ready when the claim is spoken. For live streams and videos without captions it transcribes the sound instead.</li>
+      <li><strong>It picks out factual claims:</strong> numbers, records, events, "X did Y". Opinions, promises and jokes are skipped.</li>
+      <li><strong>It checks each claim on the web</strong> and shows a verdict with the sources it relied on. Click a claim's time to jump to that moment in the video.</li>
+    </ul>
+
+    <h2>Verdicts</h2>
+    <ul class="verdicts">
+      <li><span class="stamp v-true">True</span><span>Accurate, nothing important missing.</span></li>
+      <li><span class="stamp v-mostly_true">Mostly true</span><span>Right in substance, but a figure is slightly off or it needs clarification.</span></li>
+      <li><span class="stamp v-misleading">Misleading</span><span>Some truth, but cherry-picked, missing context or a wrong comparison.</span></li>
+      <li><span class="stamp v-false">False</span><span>Contradicted by reliable evidence.</span></li>
+      <li><span class="stamp v-unverifiable">Can't verify</span><span>No reliable evidence either way, or it is opinion.</span></li>
+    </ul>
+    <p class="note">AI verdicts can be wrong. Read the sources before repeating a verdict. A verdict is about a claim, not a judgement of the person who made it.</p>
+
+    <h2 id="pricing">Pricing</h2>
+    <p>Sign in with your email; you get a 6-digit code, no password. Every account starts on the Free plan.</p>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr><th>Plan</th><th class="num">Price</th><th>Video checked each month</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Free</td><td class="num">₹0</td><td>15 minutes</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Paid monthly plans with more minutes are coming soon. Their prices will be listed here before they go on sale.</p>
+    <ul>
+      <li>Prices are in Indian rupees. Mitovoid AI is not registered for GST, so no GST is charged.</li>
+      <li>Paid plans renew every month through Razorpay (UPI Autopay, cards and other methods Razorpay offers) until you cancel.</li>
+      <li>Minutes reset on the 1st of each month (India time) and don't carry over. Checking stops when they run out; you are never charged more than your plan's price.</li>
+      <li>Cancel any time in the extension's settings. See the <a href="refund.html">Cancellation and Refund Policy</a>.</li>
+    </ul>
+
+    <h2>About us</h2>
+    <p>Fact Check Live is made and run by Mitovoid AI, a micro enterprise registered in India (Udyam registration UDYAM-HR-05-0218877), based in Gurugram, Haryana. Questions and support: <a href="contact.html">contact us</a>.</p>
+    <p>Fact Check Live is not affiliated with YouTube or Google.</p>
+  </main>
+
+  <footer class="site">
+    <div class="wrap">
+      <ul>
+        <li><a href="privacy.html">Privacy Policy</a></li>
+        <li><a href="terms.html">Terms of Service</a></li>
+        <li><a href="refund.html">Cancellation and Refunds</a></li>
+        <li><a href="shipping.html">Delivery</a></li>
+        <li><a href="contact.html">Contact</a></li>
+      </ul>
+      <p>© 2026 Mitovoid AI</p>
+    </div>
+  </footer>
+</body>
+</html>

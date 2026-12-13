@@ -183,7 +183,7 @@ The dashboard only reads from your database. Refunds, plan changes and cancellat
 
 1. Set up the backend and fill in `src/config.js` (above). Reviewers sign in and try the extension, so it has to work.
 2. Raise `version` in `manifest.json`. The icons are in `icons/`; their SVG sources and the store's promo tile are in `store/images/`.
-3. Publish your privacy policy and terms. Drafts are in `store/privacy-policy.md` and `store/terms.md`; replace the `[bracketed]` parts and have them checked by a lawyer or CA.
+3. Publish the website. It's in `docs/` (home with pricing, privacy, terms, cancellation and refunds, delivery, contact) and is served by GitHub Pages from `main` at https://mitovoid-ai.github.io/Fact-check-india/. Replace every highlighted `[bracketed]` part first (`grep -c 'class="fill"' docs/*.html` should print 0 for each page) and have the policies checked by a lawyer or CA.
 4. Run `npm run pack`. It builds `dist/fact-check-live-<version>.zip` with only `manifest.json`, `src/` and `icons/`, and stops if `src/config.js` is empty.
 5. In the Chrome Web Store developer dashboard, upload the ZIP and fill in each tab from `store/listing.md` (description, permission reasons, data-use answers, reviewer instructions).
 

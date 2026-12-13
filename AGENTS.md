@@ -39,7 +39,9 @@ supabase/
 tests/                   node:test tests (npm test); sql.test.js runs the migration in PGlite
 icons/                   Extension icons, 16-128 px (SVG sources in store/images/)
 scripts/pack.mjs         npm run pack: zips manifest.json, src/ and icons/ into dist/ for the Chrome Web Store
-store/                   Store listing text, permission reasons, data-use answers; privacy policy and terms drafts;
+docs/                    Public website on GitHub Pages (plain HTML, .nojekyll): home and pricing, privacy, terms,
+                         refunds, delivery, contact. Unfilled text is marked class="fill"
+store/                   Store listing text, permission reasons, data-use answers;
                          images/: icon SVG sources (icon-16.svg is the thicker 16 px version), promo tile
 ```
 

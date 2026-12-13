@@ -42,15 +42,15 @@ HOW IT WORKS
 • Choose the language explanations are written in. Setting the spoken language (for example Hindi) improves transcription.
 
 PLANS
-Sign in with your email: you get a 6-digit code, no password. The Free plan includes [15] minutes of video a month. Paid monthly plans with more minutes are on the extension's settings page, starting at [₹___ a month]. Payments are handled by Razorpay. Cancel any time; your plan stays until the end of the month you paid for.
+Sign in with your email: you get a 6-digit code, no password. The Free plan includes 15 minutes of video a month. Paid monthly plans with more minutes are coming soon; payments will be handled by Razorpay. Cancel any time; your plan stays until the end of the month you paid for.
 
 PLEASE NOTE
 AI verdicts can be wrong. The checker prefers primary sources and answers "Can't verify" when it is unsure, but read the sources before repeating a verdict.
 
 Fact Check Live is not affiliated with YouTube or Google.
 
-Privacy policy: [https://your-site/privacy]
-Support: [support@your-site]
+Privacy policy: https://mitovoid-ai.github.io/Fact-check-india/privacy.html
+Support: ashu2003roy@gmail.com
 ```
 
 ### Category and language
@@ -71,8 +71,8 @@ Screenshot ideas: the side panel next to a speech with True and False cards open
 
 ### Links
 
-- Homepage: `[https://your-site]`
-- Support: `[https://your-site/contact]`
+- Homepage: `https://mitovoid-ai.github.io/Fact-check-india/`
+- Support: `https://mitovoid-ai.github.io/Fact-check-india/contact.html`
 
 ---
 
@@ -136,7 +136,7 @@ Then tick all three certifications (no selling data, no use unrelated to the sin
 
 ### Privacy policy URL
 
-`[https://your-site/privacy]`, the page made from `store/privacy-policy.md`.
+`https://mitovoid-ai.github.io/Fact-check-india/privacy.html` (the source is `docs/privacy.html`).
 
 ---
 
@@ -151,7 +151,7 @@ Then tick all three certifications (no selling data, no use unrelated to the sin
 
 ```
 1. Open the extension's settings page (it opens on install). Enter any email address you can read, press "Email me a code", and type the 6-digit code from the email.
-2. The Free plan includes [15] minutes of video a month, enough to try it.
+2. The Free plan includes 15 minutes of video a month, enough to try it.
 3. Open a YouTube video with captions, for example a political speech or interview. Click the extension icon to open the side panel and press "Start checking". Claims appear as cards as the video reaches them; open "Why, and N sources" on a card to see the sources.
 4. Paid plans open Razorpay's payment page; they are not needed to test checking.
 ```
