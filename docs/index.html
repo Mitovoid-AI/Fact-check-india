@@ -28,7 +28,7 @@
   <main class="wrap">
     <h1>Fact Check Live</h1>
     <p class="lead">A Chrome extension that checks the factual claims in a YouTube video while it plays, and shows a verdict with its sources for each one, next to the video.</p>
-    <p>Coming soon to the Chrome Web Store.</p>
+    <p id="get" class="get">Coming soon to the Chrome Web Store. Once it is installed, start on the Free plan and choose a bigger plan in the extension's Settings.</p>
 
     <h2>How it works</h2>
     <ul>
@@ -48,21 +48,59 @@
     <p class="note">AI verdicts can be wrong. Read the sources before repeating a verdict. A verdict is about a claim, not a judgement of the person who made it.</p>
 
     <h2 id="pricing">Pricing</h2>
-    <p>Sign in with your email; you get a 6-digit code, no password. Every account starts on the Free plan.</p>
-    <div class="table-scroll">
-      <table>
-        <thead>
-          <tr><th>Plan</th><th class="num">Price</th><th>Video checked each month</th></tr>
-        </thead>
-        <tbody>
-          <tr><td>Free</td><td class="num">₹0</td><td>15 minutes</td></tr>
-        </tbody>
-      </table>
+    <p>Start free with 15 minutes a month. Paid plans add more minutes of video; every plan checks claims the same way.</p>
+    <div class="pricing">
+      <div class="region" role="group" aria-label="Show prices for" hidden>
+        <button type="button" data-cur="INR" aria-pressed="true">India (₹)</button>
+        <button type="button" data-cur="USD" aria-pressed="false">Outside India ($)</button>
+      </div>
+      <div class="table-scroll" role="region" aria-label="Plans compared" tabindex="0">
+        <table class="compare">
+          <thead>
+          <tr>
+            <td></td>
+            <th scope="col">
+              <span class="plan-top"><span class="plan-name">Free</span></span>
+              <span class="price"><span class="amount" data-inr="₹0" data-usd="$0">₹0</span><span class="per">/month</span></span>
+              <span class="blurb">Try it on a speech or two</span>
+              <a class="cta" href="#get">Start free</a>
+            </th>
+            <th scope="col">
+              <span class="plan-top"><span class="plan-name">Starter</span></span>
+              <span class="price"><span class="amount" data-inr="₹499" data-usd="$9.49">₹499</span><span class="per">/month</span></span>
+              <span class="blurb">For the odd debate or interview</span>
+              <a class="cta" href="#get">Get Starter</a>
+            </th>
+            <th scope="col" class="pop">
+              <span class="plan-top"><span class="plan-name">Pro</span><span class="badge">Popular</span></span>
+              <span class="price"><span class="amount" data-inr="₹1,499" data-usd="$27.99">₹1,499</span><span class="per">/month</span></span>
+              <span class="blurb">For following the news every week</span>
+              <a class="cta primary" href="#get">Get Pro</a>
+            </th>
+            <th scope="col">
+              <span class="plan-top"><span class="plan-name">Max</span></span>
+              <span class="price"><span class="amount" data-inr="₹3,749" data-usd="$69.99">₹3,749</span><span class="per">/month</span></span>
+              <span class="blurb">For journalists and researchers</span>
+              <a class="cta" href="#get">Get Max</a>
+            </th>
+          </tr>
+          </thead>
+          <tbody>
+          <tr><th scope="row">Video checked each month</th><td>15 minutes</td><td>2 hours</td><td class="pop">6 hours</td><td>15 hours</td></tr>
+          <tr><th scope="row">About how many half-hour videos</th><td>½</td><td>4</td><td class="pop">12</td><td>30</td></tr>
+          <tr class="group"><th scope="rowgroup" colspan="5">Included in every plan</th></tr>
+          <tr><th scope="row">Each claim checked on the web, with its sources</th><td><span class="yes"><span class="sr-only">Included</span></span></td><td><span class="yes"><span class="sr-only">Included</span></span></td><td class="pop"><span class="yes"><span class="sr-only">Included</span></span></td><td><span class="yes"><span class="sr-only">Included</span></span></td></tr>
+          <tr><th scope="row">Works from captions, or from the audio when there are none</th><td><span class="yes"><span class="sr-only">Included</span></span></td><td><span class="yes"><span class="sr-only">Included</span></span></td><td class="pop"><span class="yes"><span class="sr-only">Included</span></span></td><td><span class="yes"><span class="sr-only">Included</span></span></td></tr>
+          <tr><th scope="row">Hindi, English and other languages</th><td><span class="yes"><span class="sr-only">Included</span></span></td><td><span class="yes"><span class="sr-only">Included</span></span></td><td class="pop"><span class="yes"><span class="sr-only">Included</span></span></td><td><span class="yes"><span class="sr-only">Included</span></span></td></tr>
+          <tr><th scope="row">Monthly, cancel any time</th><td>No payment</td><td><span class="yes"><span class="sr-only">Included</span></span></td><td class="pop"><span class="yes"><span class="sr-only">Included</span></span></td><td><span class="yes"><span class="sr-only">Included</span></span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <noscript><p>Outside India, Starter, Pro and Max cost $9.49, $27.99 and $69.99 a month.</p></noscript>
     </div>
-    <p>Paid monthly plans with more minutes are coming soon. Their prices will be listed here before they go on sale.</p>
     <ul>
-      <li>Prices are in Indian rupees. Mitovoid AI is not registered for GST, so no GST is charged.</li>
-      <li>Paid plans renew every month through Razorpay (UPI Autopay, cards and other methods Razorpay offers) until you cancel.</li>
+      <li>Prices are per month: in Indian rupees in India, in US dollars everywhere else. Mitovoid AI is not registered for GST, so no GST is charged.</li>
+      <li>Payments open soon. You will choose a plan in the extension's Settings and pay through Razorpay (UPI Autopay, cards and other methods Razorpay offers). Plans renew every month until you cancel.</li>
       <li>Minutes reset on the 1st of each month (India time) and don't carry over. Checking stops when they run out; you are never charged more than your plan's price.</li>
       <li>Cancel any time in the extension's settings. See the <a href="refund.html">Cancellation and Refund Policy</a>.</li>
     </ul>
@@ -84,5 +122,6 @@
       <p>© 2026 Mitovoid AI</p>
     </div>
   </footer>
+  <script src="pricing.js"></script>
 </body>
 </html>

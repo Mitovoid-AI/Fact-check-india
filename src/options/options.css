@@ -1,5 +1,5 @@
 .page {
-  max-width: 640px;
+  max-width: 720px;
   margin: 0 auto;
   padding: 32px 20px 48px;
 }
@@ -138,55 +138,190 @@ code {
   font-size: 13.5px;
 }
 
-.plans {
-  list-style: none;
-  margin: 14px 0 0;
-  padding: 0;
+.pricing-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-top: 18px;
+  padding-top: 16px;
   border-top: 1px solid var(--line);
 }
 
-.plan {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  gap: 2px 12px;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--line);
+.pricing-bar h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
 }
 
-.plan-main {
-  display: flex;
-  align-items: baseline;
+/* Same look as the Captions/Audio switch in the side panel. */
+.region {
+  display: inline-flex;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.region legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.region label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  margin: 0;
+  padding: 0 12px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.region label + label {
+  border-left: 1px solid var(--line);
+}
+
+.region input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.region input:checked + span {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.region label:has(input:checked) {
+  background: var(--bg);
+}
+
+.region label:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.plan-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
   gap: 10px;
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+
+.plan-card {
+  display: flex;
+  flex-direction: column;
+  padding: 14px 12px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+/* The suggested plan: an ink rule on top and an ink outline, no extra colour. */
+.plan-card.is-popular {
+  border-color: var(--ink);
+  background: var(--surface);
+  box-shadow: inset 0 3px 0 var(--ink);
+}
+
+.plan-card.is-current {
+  border-color: var(--ink);
+}
+
+.plan-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 22px;
 }
 
 .plan-name {
   font-weight: 700;
 }
 
+.badge {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--btn-bg);
+  color: var(--btn-ink);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.badge.quiet {
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+
 .plan-price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px;
+  margin-top: 8px;
+}
+
+.plan-price .amount {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+.plan-price .per {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.plan-blurb {
+  margin-top: 4px;
+  font-size: 12.5px;
   color: var(--muted);
 }
 
 .plan-minutes {
-  grid-column: 1;
+  margin-top: 10px;
   font-size: 13px;
+  font-weight: 600;
+}
+
+.plan-approx {
+  font-size: 12.5px;
   color: var(--muted);
 }
 
-.plan > button,
-.plan > .current {
-  grid-column: 2;
-  grid-row: 1 / span 2;
+.plan-action {
+  margin-top: auto;
+  padding-top: 12px;
 }
 
-.current {
-  font-size: 13px;
-  font-weight: 700;
+.plan-action button {
+  width: 100%;
+}
+
+.plan-includes {
+  margin-top: 12px;
 }
 
 .plan-note {
-  padding: 10px 0 0;
+  grid-column: 1 / -1;
+  padding: 2px 0 0;
   font-size: 13px;
   color: var(--muted);
 }

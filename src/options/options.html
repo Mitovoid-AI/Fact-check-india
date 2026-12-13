@@ -53,7 +53,16 @@
         <div class="meter" aria-hidden="true"><span id="planMeter"></span></div>
         <p id="planResets" class="help"></p>
         <p id="subLine" class="sub-line" hidden></p>
-        <ul id="planList" class="plans"></ul>
+        <div class="pricing-bar">
+          <h3 id="plansHead">Plans</h3>
+          <fieldset id="regionPick" class="region">
+            <legend>Show prices for</legend>
+            <label><input type="radio" name="region" value="INR" /> <span>India (₹)</span></label>
+            <label><input type="radio" name="region" value="USD" /> <span>Outside India ($)</span></label>
+          </fieldset>
+        </div>
+        <ul id="planList" class="plan-cards" aria-labelledby="plansHead"></ul>
+        <p class="help plan-includes">Every plan checks claims on the web and shows the sources, works from captions or the audio, and understands Hindi and other languages. Unused minutes don't carry over. Cancel any time.</p>
         <button id="cancelSub" class="link-btn small" type="button" hidden>Cancel subscription</button>
         <p id="planStatus" class="status" role="status" aria-live="polite"></p>
       </section>

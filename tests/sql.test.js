@@ -1,10 +1,10 @@
-// Runs the Supabase migration on a real Postgres (PGlite, in-process) with a
+// Runs the Supabase migrations on a real Postgres (PGlite, in-process) with a
 // small stand-in for Supabase's auth schema and roles, then checks quotas,
 // row-level security, webhook handling and the admin numbers.
 // Needs the dev dependency: npm install.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 
 let PGlite = null;
 try {
@@ -14,7 +14,7 @@ try {
 }
 const skip = PGlite ? false : 'PGlite is not installed (run npm install)';
 
-const MIGRATION = new URL('../supabase/migrations/20261208000000_paid_plans.sql', import.meta.url);
+const MIGRATIONS = new URL('../supabase/migrations/', import.meta.url);
 
 // What Supabase provides before migrations run: roles, auth.users and
 // auth.uid(). Like Supabase cloud since 2026, new tables get no grants to
@@ -45,7 +45,7 @@ async function freshDb({ legacyGrants = false } = {}) {
   const db = new PGlite();
   await db.exec(SUPABASE_STUB);
   if (legacyGrants) await db.exec(LEGACY_GRANTS);
-  await db.exec(await readFile(MIGRATION, 'utf8'));
+  for (const f of (await readdir(MIGRATIONS)).filter((n) => n.endsWith('.sql')).sort()) await db.exec(await readFile(new URL(f, MIGRATIONS), 'utf8'));
   await db.query(`insert into auth.users (id, email) values ($1, 'a@example.com'), ($2, 'b@example.com'), ($3, 'admin@example.com')`, [A, B, C]);
   return db;
 }
@@ -79,8 +79,10 @@ function subEvent(type, { id = 'sub_1', status, plan = 'plan_PRO', at, notes = {
 }
 const apply = (db, { id, ev }) => service(db, 'select public.rzp_apply_event($1, $2::jsonb) as r', [id, JSON.stringify(ev)]).then((r) => r[0].r);
 
+// The migrations add the paid plans without Razorpay plan ids; tests give
+// Pro its ids (rupee and dollar) and a round price.
 async function addProPlan(db) {
-  await db.query(`insert into public.plans (id, name, price_paise, minutes_per_month, razorpay_plan_id, sort) values ('pro', 'Pro', 49900, 600, 'plan_PRO', 1)`);
+  await db.query(`update public.plans set razorpay_plan_id = 'plan_PRO', razorpay_plan_id_usd = 'plan_PRO_USD', price_paise = 49900, price_usd_cents = 999 where id = 'pro'`);
 }
 
 test('new accounts start on Free and users only see their own rows', { skip }, async () => {
@@ -99,14 +101,18 @@ test('new accounts start on Free and users only see their own rows', { skip }, a
   await assert.rejects(as(db, 'authenticated', A, 'select * from public.app_config'), /permission denied/);
   await assert.rejects(as(db, 'authenticated', A, 'select * from public.webhook_events'), /permission denied/);
   await assert.rejects(as(db, 'anon', null, 'select * from public.profiles'), /permission denied/);
-  assert.deepEqual((await as(db, 'anon', null, 'select id from public.plans')).map((r) => r.id), ['free']);
+  assert.deepEqual((await as(db, 'anon', null, 'select id from public.plans order by sort')).map((r) => r.id), ['free', 'starter', 'pro', 'max']);
 
   const acct = (await one(as(db, 'authenticated', A, 'select public.my_account() as a'))).a;
   assert.equal(acct.plan.id, 'free');
   assert.equal(acct.seconds_used, 60);
   assert.equal(acct.seconds_limit, 15 * 60);
   assert.equal(acct.email, 'a@example.com');
-  assert.deepEqual(acct.plans.map((p) => p.id), ['free']);
+  assert.deepEqual(acct.plans.map((p) => p.id), ['free', 'starter', 'pro', 'max']);
+  const pro = acct.plans.find((p) => p.id === 'pro');
+  assert.deepEqual([pro.price_paise, pro.price_usd_cents, pro.minutes, pro.popular], [149900, 2799, 360, true]);
+  // No Razorpay plans yet: shown, not sold.
+  assert.ok(acct.plans.every((p) => !p.purchasable && !p.purchasable_usd));
 
   // Users can't write, and can't call the metering or webhook functions.
   await assert.rejects(as(db, 'authenticated', A, `update public.profiles set is_admin = true where id = $1`, [A]), /permission denied/);
@@ -271,5 +277,46 @@ test('admin_stats refuses non-admins and adds the numbers up', { skip }, async (
   assert.equal(Number(s.costs.margin_paise), 99800 - 49900 - 2356 - Math.round(0.58 * 90 * 100));
   assert.equal(s.top_users[0].email, 'a@example.com');
   assert.equal(s.subscriptions.active, 1);
+  await db.close();
+});
+
+test('dollar plans: billing, webhooks and MRR use the currency the customer chose', { skip }, async () => {
+  const db = await freshDb();
+  await addProPlan(db);
+  await db.query('update public.profiles set is_admin = true where id = $1', [C]);
+
+  const usd = (await one(service(db, `select public.bill_state($1, 'pro', 'USD') as s`, [A]))).s;
+  assert.equal(usd.plan.razorpay_plan_id, 'plan_PRO_USD');
+  assert.equal(usd.currency, 'USD');
+  const inr = (await one(service(db, `select public.bill_state($1, 'pro') as s`, [A]))).s;
+  assert.equal(inr.plan.razorpay_plan_id, 'plan_PRO');
+
+  // An unpaid dollar payment page is reused for dollars only, but can always be cancelled.
+  await service(db, `select public.bill_save_subscription($1, 'pro', 'sub_usd', 'created', 'https://rzp.io/rzp/usd', 'USD')`, [A]);
+  assert.equal((await one(service(db, `select public.bill_state($1, 'pro', 'USD') as s`, [A]))).s.created.id, 'sub_usd');
+  assert.equal((await one(service(db, `select public.bill_state($1, 'pro', 'INR') as s`, [A]))).s.created, null);
+  assert.equal((await one(service(db, `select public.bill_state($1, null) as s`, [A]))).s.created.id, 'sub_usd');
+
+  // The webhook maps the dollar Razorpay plan to Pro, and a dollar payment is
+  // stored at the rupee amount Razorpay settles.
+  const now = new Date().toISOString();
+  const ev = subEvent('subscription.charged', {
+    id: 'sub_usd', plan: 'plan_PRO_USD', status: 'active', at: now,
+    payment: { id: 'pay_usd', amount: 999, currency: 'USD', base_amount: 89910, base_currency: 'INR', fee: 3183, tax: 486 },
+  });
+  assert.equal(await apply(db, ev), 'payment');
+  assert.equal((await one(db.query('select plan_id from public.profiles where id = $1', [A]).then((x) => x.rows))).plan_id, 'pro');
+  assert.equal((await one(db.query(`select currency from public.subscriptions where id = 'sub_usd'`).then((x) => x.rows))).currency, 'USD');
+  const pay = await one(db.query(`select amount_paise, currency from public.payments where id = 'pay_usd'`).then((x) => x.rows));
+  assert.deepEqual(pay, { amount_paise: 89910, currency: 'INR' });
+  const acct = (await one(as(db, 'authenticated', A, 'select public.my_account() as a'))).a;
+  assert.equal(acct.subscription.currency, 'USD');
+  assert.equal(acct.plan.price_usd_cents, 999);
+
+  // A rupee subscriber next to the dollar one: MRR converts dollars at usd_inr (90).
+  await apply(db, subEvent('subscription.activated', { id: 'sub_inr', status: 'active', at: now, notes: { user_id: B } }));
+  const s = (await one(as(db, 'authenticated', C, `select public.admin_stats(public.fc_today() - 6, public.fc_today()) as s`))).s;
+  assert.equal(s.revenue.mrr_paise, 49900 + 999 * 90);
+  assert.equal(s.revenue.gross_paise, 89910);
   await db.close();
 });

@@ -42,7 +42,7 @@ HOW IT WORKS
 • Choose the language explanations are written in. Setting the spoken language (for example Hindi) improves transcription.
 
 PLANS
-Sign in with your email: you get a 6-digit code, no password. The Free plan includes 15 minutes of video a month. Paid monthly plans with more minutes are coming soon; payments will be handled by Razorpay. Cancel any time; your plan stays until the end of the month you paid for.
+Sign in with your email: you get a 6-digit code, no password. The Free plan includes 15 minutes of video a month. Paid monthly plans add more minutes: Starter (2 hours) ₹499, Pro (6 hours) ₹1,499 and Max (15 hours) ₹3,749 a month in India; $9.49, $27.99 and $69.99 elsewhere. Payments are handled by Razorpay. Cancel any time; your plan stays until the end of the month you paid for.
 
 PLEASE NOTE
 AI verdicts can be wrong. The checker prefers primary sources and answers "Can't verify" when it is unsure, but read the sources before repeating a verdict.
@@ -143,7 +143,7 @@ Then tick all three certifications (no selling data, no use unrelated to the sin
 ## Distribution tab
 
 - Visibility: start with **Unlisted** (only people with the link can install it) until payments and sign-in have worked for real users, then switch to Public.
-- Regions: all regions, or only India if you only want Indian customers. Razorpay charges in rupees.
+- Regions: all regions. Customers in India pay in rupees and everyone else in US dollars (Razorpay international payments must be turned on for dollars).
 
 ---
 

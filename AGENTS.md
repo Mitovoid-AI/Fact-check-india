@@ -28,7 +28,8 @@ src/lib/                 Pure logic, no chrome.* except settings.js and backend.
   settings.js            chrome.storage.local settings and defaults
 supabase/
   config.toml            Supabase CLI project config (verify_jwt off for the three functions)
-  migrations/            Schema, RLS, grants and all database functions (one file)
+  migrations/            Schema, RLS, grants and all database functions; later files add to the first
+                         (20261213: dollar prices, the paid plans, region-aware billing)
   functions/
     factcheck/           Edge Function: sign-in check, metering, OpenRouter calls
     billing/             Edge Function: start or cancel a Razorpay subscription
@@ -39,7 +40,7 @@ supabase/
 tests/                   node:test tests (npm test); sql.test.js runs the migration in PGlite
 icons/                   Extension icons, 16-128 px (SVG sources in store/images/)
 scripts/pack.mjs         npm run pack: zips manifest.json, src/ and icons/ into dist/ for the Chrome Web Store
-docs/                    Public website on GitHub Pages (plain HTML, .nojekyll): home and pricing, privacy, terms,
+docs/                    Public website on GitHub Pages (plain HTML, .nojekyll, pricing.js for the ₹/$ switch): home and pricing, privacy, terms,
                          refunds, delivery, contact. Unfilled text is marked class="fill"
 store/                   Store listing text, permission reasons, data-use answers;
                          images/: icon SVG sources (icon-16.svg is the thicker 16 px version), promo tile
@@ -67,21 +68,22 @@ store/                   Store listing text, permission reasons, data-use answer
 ## Accounts, plans and metering
 
 - Sign-in is Supabase Auth email OTP (a 6-digit code, no password). The session lives in `chrome.storage.local` (`fclSession`) and is refreshed within 60 s of expiry.
-- A trigger creates a `profiles` row (plan `free`) for each new auth user. `plans` holds each plan's price in paise and `minutes_per_month`; paid rows carry the Razorpay plan id.
+- A trigger creates a `profiles` row (plan `free`) for each new auth user. `plans` holds each plan's rupee price (`price_paise`), dollar price (`price_usd_cents`), `minutes_per_month` and `popular`; paid rows carry a Razorpay plan id per currency (`razorpay_plan_id` for INR, `razorpay_plan_id_usd`). Plans without an id are shown but not sold ("Opens soon").
+- Customers in India pay in rupees, everyone else in US dollars. The settings page and the website pick the currency from the time zone (Asia/Kolkata = India), with a switch; the choice is remembered in `localStorage` (`fclPriceRegion`). The server trusts the currency the client sends.
 - Usage is counted per calendar month in India time (`fc_period`). The factcheck function reserves usage with `fc_consume` before calling OpenRouter, then `fc_record` stores the cost and verdict in `usage_daily`. If the call fails, `fc_refund` gives the reservation back.
 - What counts: extract and transcribe calls count the seconds of video they cover (extract clamped to 10-120 s, audio to 1-20 s). Verify calls count as claims, not minutes. A user is stopped once `seconds_used` reaches the limit, so the last window can go up to 2 minutes over.
 - Abuse limits (429 `limit`): at most 6 claim checks per minute used plus 10, and audio seconds at most 180 s ahead of minutes used. Input sizes are capped in `factcheck-handler.js` (`LIMITS`).
 
 ## Billing (Razorpay)
 
-- `billing` function, `subscribe`: refuses if the user already has a live subscription, reuses an unpaid checkout link for the same plan (less than a day old), otherwise creates a Razorpay subscription with `notes.user_id` and returns its `short_url`, which the settings page opens in a new tab.
+- `billing` function, `subscribe` (`plan`, `currency`): refuses if the user already has a live subscription, reuses an unpaid checkout link for the same plan and currency (less than a day old), otherwise creates a Razorpay subscription with `notes.user_id` and returns its `short_url`, which the settings page opens in a new tab.
 - `billing`, `cancel`: an active or pending subscription is cancelled at the end of the paid cycle; anything else is cancelled at once.
-- The plan only changes from the webhook. `razorpay-webhook` checks `X-Razorpay-Signature` (HMAC-SHA256 of the raw body) and passes the event to `rzp_apply_event`, which is idempotent on `x-razorpay-event-id`, ignores events older than the stored one, never reopens a cancelled, completed or expired subscription, records captured or refunded payments (with Razorpay's fee and tax) and `refund.processed` refunds, then sets `profiles.plan_id` from the subscriptions that are still live. A database error returns 500 so Razorpay retries.
+- The plan only changes from the webhook. `razorpay-webhook` checks `X-Razorpay-Signature` (HMAC-SHA256 of the raw body) and passes the event to `rzp_apply_event`, which is idempotent on `x-razorpay-event-id`, ignores events older than the stored one, never reopens a cancelled, completed or expired subscription, records captured or refunded payments (with Razorpay's fee and tax) and `refund.processed` refunds, then sets `profiles.plan_id` from the subscriptions that are still live. Either Razorpay plan id maps to the plan, and sets `subscriptions.currency`. A payment in another currency is stored at Razorpay's `base_amount` in rupees when the event has it. A database error returns 500 so Razorpay retries.
 
 ## Admin dashboard
 
 - `src/admin/admin.html`, linked from Settings when `is_admin` is true. It makes one call, `admin_stats(from, to)`, which raises 42501 unless the caller's profile has `is_admin`. Admins are made by SQL (`update public.profiles set is_admin = true where email = ...`).
-- It shows net revenue (charged minus refunds and Razorpay fees), MRR, paying users and conversion, sign-ups, minutes checked, AI cost in rupees (OpenRouter USD times `app_config.usd_inr`), margin, verdict counts, revenue by plan, subscriptions by status and the heaviest users by AI cost. Ranges: 7, 30, 90 days or 12 months; charts bucket by day (up to 31 days), week (up to 120) or month.
+- It shows net revenue (charged minus refunds and Razorpay fees), MRR (dollar subscriptions converted at `app_config.usd_inr`), paying users and conversion, sign-ups, minutes checked, AI cost in rupees (OpenRouter USD times `app_config.usd_inr`), margin, verdict counts, revenue by plan, subscriptions by status and the heaviest users by AI cost. Ranges: 7, 30, 90 days or 12 months; charts bucket by day (up to 31 days), week (up to 120) or month.
 - Charts follow the dataviz rules: one series hue, hover and keyboard tooltips, a table view for each chart, no dual axes.
 
 ## Decisions and why
@@ -94,13 +96,14 @@ store/                   Store listing text, permission reasons, data-use answer
 - **Minutes of video, per India-time calendar month:** a unit users understand, and close to what drives cost (extraction cost scales with minutes; claim checks are rate-limited per minute).
 - **OpenRouter only:** one key covers claim finding, web-grounded checking and speech-to-text. Defaults (`google/gemini-3.8-flash` for both chat steps, `elevenlabs/scribe-v2` for STT) were picked from OpenRouter's live model list on 2026-12-08.
 - **Server tool over the `web` plugin:** OpenRouter deprecated `plugins: [{id: "web"}]` in favour of `tools: [{type: "openrouter:web_search"}]`, which also lets the model search more than once.
+- **Pricing (2026-12-13):** plans are priced on an AI cost of $0.03 per minute of video (the first real test measured $0.013; the margin of safety covers talk-heavy videos and Audio mode): India = cost + 50% + Razorpay's 2.36% fee, abroad = cost + 150% + 3.54%, rounded up. Free 15 min; Starter 2 h ₹499/$9.49; Pro 6 h ₹1,499/$27.99 (popular); Max 15 h ₹3,749/$69.99. Prices live in the `plans` table and, as static text, in `docs/index.html` and `store/listing.md`.
 - **Labels, not a per-claim percentage:** model confidence is not calibrated. The only percentage is the video-level share of checkable claims that held up.
 - **YouTube only (2026-12-10):** for the first Chrome Web Store release, the optional `<all_urls>` permission and the panel's other-sites path (asking for the permission, injecting into all frames, picking the frame with the biggest video) were removed, because broad host permissions mean a slower, stricter review. `content.js` still copes with non-YouTube pages but is never injected into them. The removed code is in commit b2762cc.
 - **Pipeline in the side panel page, not the service worker:** MV3 service workers are suspended when idle, and the panel is open while checking anyway.
 
 ## Testing
 
-- `npm test`: unit tests for every module in `src/lib/` and `supabase/functions/_shared/` with mocked fetch/API, plus `sql.test.js`, which runs the real migration in PGlite (Postgres in WASM, with a stub `auth` schema and the Supabase roles) to test quotas, RLS, grants, webhook idempotency and ordering, and `admin_stats`. It is skipped if `@electric-sql/pglite` isn't installed (`npm install`).
+- `npm test`: unit tests for every module in `src/lib/` and `supabase/functions/_shared/` with mocked fetch/API, plus `sql.test.js`, which runs the real migrations in PGlite (Postgres in WASM, with a stub `auth` schema and the Supabase roles) to test quotas, RLS, grants, webhook idempotency and ordering, and `admin_stats`. It is skipped if `@electric-sql/pglite` isn't installed (`npm install`).
 - Backend in the browser (done at build time, scripts not kept): Playwright driving Edge with the unpacked extension, against a simulator that ran the real migration in PGlite and the real handlers, with OpenRouter and Razorpay mocked. Covered sign-in, running out of free minutes, upgrading through a simulated webhook, cancelling, the dashboard numbers against `admin_stats`, chart tooltips, narrow windows and sign-out.
 - In-browser verification (done at build time, scripts not kept): Playwright with Chromium loading the unpacked extension, a real YouTube page, OpenRouter mocked with `context.route`. YouTube serves empty caption files to automated browsers, so those runs substituted sample caption responses for the player's own requests. Captions capture against live YouTube captions is therefore only verified in a normal browser by a person.
 - Not verified: real OpenRouter responses; real Supabase Auth emails, Edge Function deploys on Deno, and Razorpay's live API and webhooks (no accounts at build time).

@@ -52,11 +52,25 @@ function h(tag, attrs = {}, ...children) {
 
 const show = (id, on) => ($(id).hidden = !on);
 
-function formatPrice(paise) {
-  if (!paise) return '';
-  const rupees = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: paise % 100 ? 2 : 0 }).format(paise / 100);
-  return `${rupees} a month`;
+// Prices in India are in rupees, everywhere else in US dollars. The default
+// follows the computer's time zone; the choice is remembered.
+const REGION_KEY = 'fclPriceRegion';
+const inIndia = () => ['Asia/Kolkata', 'Asia/Calcutta'].includes(Intl.DateTimeFormat().resolvedOptions().timeZone);
+let currency = localStorage.getItem(REGION_KEY) || (inIndia() ? 'INR' : 'USD');
+
+function formatPrice(minor, cur) {
+  const amount = (minor || 0) / 100;
+  return cur === 'USD'
+    ? new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: amount % 1 ? 2 : 0 }).format(amount)
+    : new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: amount % 1 ? 2 : 0 }).format(amount);
 }
+
+const PLAN_BLURB = {
+  free: 'Try it on a speech or two',
+  starter: 'For the odd debate or interview',
+  pro: 'For following the news every week',
+  max: 'For journalists and researchers',
+};
 
 function formatMinutes(minutes) {
   if (minutes < 120) return `${minutes} minutes`;
@@ -146,20 +160,31 @@ function renderPlan() {
   const live = !!sub && LIVE.includes(sub.status);
   show('cancelSub', !!sub && !sub.cancel_requested && (live || sub.status === 'created'));
 
+  for (const input of $('regionPick').querySelectorAll('input')) input.checked = input.value === currency;
+  const sellable = (p) => (currency === 'USD' ? p.purchasable_usd : p.purchasable);
   const items = (a.plans || []).map((p) => {
     const current = p.id === a.plan.id;
+    const paid = (p.price_paise || 0) > 0;
     let action = null;
-    if (current) action = h('span', { class: 'current', text: 'Your plan' });
-    else if (p.purchasable && !live) action = h('button', { class: 'primary small', type: 'button', text: `Choose ${p.name}`, onclick: (e) => choosePlan(p, e.currentTarget) });
+    if (!current && paid && !live) {
+      action = sellable(p)
+        ? h('button', { class: `${p.popular ? 'primary' : 'secondary'} small`, type: 'button', text: `Choose ${p.name}`, onclick: (e) => choosePlan(p, e.currentTarget) })
+        : h('button', { class: 'secondary small', type: 'button', disabled: true, text: 'Opens soon', title: 'Payments open soon.' });
+    }
+    const badge = current ? h('span', { class: 'badge quiet', text: 'Your plan' }) : p.popular ? h('span', { class: 'badge', text: 'Popular' }) : null;
+    const halfHours = Math.round(p.minutes / 30);
     return h(
       'li',
-      { class: current ? 'plan is-current' : 'plan' },
-      h('div', { class: 'plan-main' }, h('span', { class: 'plan-name', text: p.name }), h('span', { class: 'plan-price', text: formatPrice(p.price_paise) })),
-      h('div', { class: 'plan-minutes', text: `${formatMinutes(p.minutes)} of video a month` }),
-      action
+      { class: `plan-card${p.popular ? ' is-popular' : ''}${current ? ' is-current' : ''}` },
+      h('div', { class: 'plan-top' }, h('span', { class: 'plan-name', text: p.name }), badge),
+      h('div', { class: 'plan-price' }, h('span', { class: 'amount', text: formatPrice(currency === 'USD' ? p.price_usd_cents : p.price_paise, currency) }), h('span', { class: 'per', text: '/month' })),
+      PLAN_BLURB[p.id] ? h('p', { class: 'plan-blurb', text: PLAN_BLURB[p.id] }) : null,
+      h('p', { class: 'plan-minutes', text: `${formatMinutes(p.minutes)} of video a month` }),
+      p.minutes >= 60 ? h('p', { class: 'plan-approx', text: `About ${halfHours} half-hour videos` }) : null,
+      action ? h('div', { class: 'plan-action' }, action) : null
     );
   });
-  if (live && (a.plans || []).some((p) => p.purchasable && p.id !== a.plan.id)) {
+  if (live && (a.plans || []).some((p) => sellable(p) && p.id !== a.plan.id)) {
     items.push(h('li', { class: 'plan-note', text: 'To switch plans, cancel your subscription first. You keep your current plan until its paid month ends.' }));
   }
   $('planList').replaceChildren(...items);
@@ -169,7 +194,7 @@ async function choosePlan(plan, button) {
   button.disabled = true;
   setStatus($('planStatus'), 'Opening the payment page…');
   try {
-    const { url } = await backend.subscribe(plan.id);
+    const { url } = await backend.subscribe(plan.id, currency);
     if (!/^https:\/\//.test(url || '')) throw new Error('The payment link looks wrong. Try again.');
     await chrome.tabs.create({ url });
     setStatus($('planStatus'), `Finish paying in the new tab. Your plan changes to ${plan.name} here once Razorpay confirms the payment, usually within a minute.`, 'ok');
@@ -179,6 +204,12 @@ async function choosePlan(plan, button) {
     button.disabled = false;
   }
 }
+
+$('regionPick').addEventListener('change', (e) => {
+  currency = e.target.value === 'USD' ? 'USD' : 'INR';
+  localStorage.setItem(REGION_KEY, currency);
+  if (account) renderPlan();
+});
 
 $('cancelSub').addEventListener('click', async () => {
   const sub = account?.subscription;

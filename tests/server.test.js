@@ -176,11 +176,23 @@ test('billing subscribe: creates a Razorpay subscription for the plan and stores
   const res = await read(await handle(post('billing', { action: 'subscribe', plan: 'pro' })));
   assert.equal(res.status, 200);
   assert.equal(res.body.url, 'https://rzp.io/rzp/new');
-  assert.deepEqual(razorpay.calls[0], ['create', { planId: 'plan_PRO', totalCount: 120, notes: { user_id: USER.id, plan_id: 'pro' } }]);
+  assert.deepEqual(razorpay.calls[0], ['create', { planId: 'plan_PRO', totalCount: 120, notes: { user_id: USER.id, plan_id: 'pro', currency: 'INR' } }]);
+  assert.deepEqual(supa.calls[0], { fn: 'bill_state', args: { p_user: USER.id, p_plan: 'pro', p_currency: 'INR' } });
   assert.deepEqual(supa.calls.at(-1), {
     fn: 'bill_save_subscription',
-    args: { p_user: USER.id, p_plan: 'pro', p_id: 'sub_new', p_status: 'created', p_short_url: 'https://rzp.io/rzp/new' },
+    args: { p_user: USER.id, p_plan: 'pro', p_id: 'sub_new', p_status: 'created', p_short_url: 'https://rzp.io/rzp/new', p_currency: 'INR' },
   });
+});
+
+test('billing subscribe: a customer outside India subscribes in US dollars', async () => {
+  const supa = mockSupa({ bill_state: { email: USER.email, plan: { id: 'pro', razorpay_plan_id: 'plan_PRO_USD', active: true }, live: null, created: null } });
+  const razorpay = mockRazorpay();
+  const handle = createBillingHandler({ supa, razorpay, totalCount: 120, log: quiet });
+  const res = await read(await handle(post('billing', { action: 'subscribe', plan: 'pro', currency: 'USD' })));
+  assert.equal(res.status, 200);
+  assert.deepEqual(supa.calls[0], { fn: 'bill_state', args: { p_user: USER.id, p_plan: 'pro', p_currency: 'USD' } });
+  assert.equal(razorpay.calls[0][1].notes.currency, 'USD');
+  assert.equal(supa.calls.at(-1).args.p_currency, 'USD');
 });
 
 test('billing subscribe: reuses an unpaid link, refuses a second subscription and unknown plans', async () => {

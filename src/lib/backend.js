@@ -209,7 +209,7 @@ export function createBackend({ url, key, store, fetchImpl, now = () => Date.now
     callFunction,
     account: () => rpc('my_account', {}, 'your account'),
     adminStats: (from, to) => rpc('admin_stats', { p_from: from, p_to: to }, 'the dashboard'),
-    subscribe: (plan) => callFunction('billing', { action: 'subscribe', plan }, { retries: 0, timeoutMs: 30000 }),
+    subscribe: (plan, currency = 'INR') => callFunction('billing', { action: 'subscribe', plan, currency }, { retries: 0, timeoutMs: 30000 }),
     cancelSubscription: () => callFunction('billing', { action: 'cancel' }, { retries: 0, timeoutMs: 30000 }),
   };
 }

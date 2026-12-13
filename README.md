@@ -47,7 +47,7 @@ Other sites aren't supported: the extension has no permission to read them.
 
 ## Plans and minutes
 
-The settings page shows the current plan, the minutes used this month, the date they reset, and the plans on offer. **Choose** opens Razorpay's payment page in a new tab; the plan changes as soon as Razorpay confirms the first payment. **Cancel subscription** keeps the paid plan until the end of the month already paid for, then moves the account to Free.
+The settings page shows the current plan, the minutes used this month, the date they reset, and the plans on offer. Prices show in rupees in India and in US dollars elsewhere (from the computer's time zone, with a switch). **Choose** opens Razorpay's payment page in a new tab; the plan changes as soon as Razorpay confirms the first payment. **Cancel subscription** keeps the paid plan until the end of the month already paid for, then moves the account to Free.
 
 - A month is a calendar month in India time. Unused minutes don't carry over.
 - Captions mode counts the minutes of video checked (each window is about a minute). Audio mode counts the minutes recorded. Claim checks don't use minutes, but are limited to about 6 per minute checked so one account can't run up the bill.
@@ -63,10 +63,21 @@ Rough estimates with the default models, from OpenRouter's price list on 8 Decem
 | Step | Model | Estimate |
 | --- | --- | --- |
 | Finding claims | `google/gemini-3.8-flash` ($0.825 per million input tokens, $4.125 per million output) | about $0.0025 per minute of video, about $0.15 per hour |
-| Checking one claim | same model, plus web search ($0.007 per search, up to 3 searches) | about $0.015 to $0.035 per claim |
+| Checking one claim | same model, plus web search ($0.014 per search on 13 December 2026, up to 3 searches) | about $0.017 to $0.05 per claim |
 | Audio transcription | `elevenlabs/scribe-v2` | listed at $0.0000611 per unit; if that unit is a second of audio, about $0.22 per hour |
 
-How many claims a video has varies a lot. A dense speech can have a few dozen per hour, so expect roughly $0.50 to $2 (about ₹45 to ₹180) per hour of video. A plan of 10 hours a month could cost you ₹450 to ₹1,800 in AI alone. These are estimates, not measurements.
+How many claims a video has varies a lot. The first real test (13 December 2026: 15 minutes of a Hindi speech from captions, 8 claims checked) cost $0.19, about $0.013 per minute.
+
+The plans are priced on $0.03 (₹2.70 at 90 rupees to the dollar) per minute of video, about 2.4 times that test, to allow for talk-heavy videos and Audio mode. India: that cost plus 50%, plus Razorpay's fee (2.36%). Outside India: plus 150%, plus the fee for international cards (3.54%). Rounded up:
+
+| Plan | Video a month | India | Outside India |
+| --- | --- | --- | --- |
+| Free | 15 minutes | ₹0 | $0 |
+| Starter | 2 hours | ₹499 | $9.49 |
+| Pro | 6 hours | ₹1,499 | $27.99 |
+| Max | 15 hours | ₹3,749 | $69.99 |
+
+A user can check up to 6 claims per minute of video. Someone who always does that costs you far more than $0.03 a minute, so watch the dashboard's heaviest users. Fixed costs (Supabase Pro once you need it, $25 a month) are not in these prices.
 
 To spend less: lower `MAX_SEARCHES` (web searches per claim). To get better verdicts: set a stronger `VERIFY_MODEL` (for example `anthropic/claude-sonnet-5.5`), which costs more per claim. Both are server settings, below.
 
@@ -108,15 +119,16 @@ Supabase's built-in email sender only sends a couple of emails an hour, and only
 ### 3. Plans in Razorpay
 
 1. In Razorpay, finish KYC and ask for **Subscriptions** to be enabled. Test mode works without KYC: use the test keys and test plans first.
-2. **Subscriptions > Plans > Create plan**: monthly, the price you want. Copy its `plan_...` id.
-3. Add the plan in the Supabase **SQL editor**:
+2. The database already has the plans (Starter, Pro, Max, above). In Razorpay, **Subscriptions > Plans > Create plan** six times, monthly: each plan once in INR and once in USD, at the prices above. USD plans need **International payments** turned on for your account. Copy each `plan_...` id.
+3. Put the ids in the Supabase **SQL editor**:
 
    ```sql
-   insert into public.plans (id, name, price_paise, minutes_per_month, razorpay_plan_id, sort)
-   values ('pro', 'Pro', 49900, 600, 'plan_XXXXXXXXXXXXXX', 1);
+   update public.plans set razorpay_plan_id = 'plan_INR_STARTER', razorpay_plan_id_usd = 'plan_USD_STARTER' where id = 'starter';
+   update public.plans set razorpay_plan_id = 'plan_INR_PRO', razorpay_plan_id_usd = 'plan_USD_PRO' where id = 'pro';
+   update public.plans set razorpay_plan_id = 'plan_INR_MAX', razorpay_plan_id_usd = 'plan_USD_MAX' where id = 'max';
    ```
 
-   `price_paise` is only what the extension shows (₹499 = 49900); Razorpay charges the price on its plan, so keep them the same. Change the free allowance with `update public.plans set minutes_per_month = 15 where id = 'free';`. To stop selling a plan, set `active = false` (people already on it keep it).
+   Until a plan has an id, the settings page shows it with **Opens soon**. `price_paise` and `price_usd_cents` are only what the extension shows (₹499 = 49900, $9.49 = 949); Razorpay charges the price on its plan, so keep them the same, and update the website's pricing table (`docs/index.html`) too when you change them. Change the free allowance with `update public.plans set minutes_per_month = 15 where id = 'free';`. To stop selling a plan, set `active = false` (people already on it keep it).
 4. **Account & Settings > Webhooks > Add new webhook**:
    - URL: `https://<your-project-ref>.supabase.co/functions/v1/razorpay-webhook`
    - Secret: the same `RAZORPAY_WEBHOOK_SECRET` you set above

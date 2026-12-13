@@ -1,7 +1,9 @@
 // POST /functions/v1/billing: start or cancel a Razorpay subscription.
-//   { action: 'subscribe', plan: '<plans.id>' } -> { url } (Razorpay payment page)
+//   { action: 'subscribe', plan: '<plans.id>', currency: 'INR' | 'USD' } -> { url } (Razorpay payment page)
 //   { action: 'cancel' }                        -> { account, at_cycle_end }
 // The plan only changes when Razorpay's webhook confirms the payment.
+// Customers in India pay in rupees, everyone else in US dollars; each
+// currency has its own Razorpay plan.
 import { CORS_HEADERS, HttpError, json, errorResponse, readJson, bearer, str } from './http.js';
 import { RazorpayError } from './razorpay.js';
 
@@ -14,8 +16,8 @@ export function createBillingHandler({ supa, razorpay, totalCount = 120, log = c
     throw e;
   };
 
-  async function subscribe(user, planId) {
-    const st = await supa.rpc('bill_state', { p_user: user.id, p_plan: planId });
+  async function subscribe(user, planId, currency) {
+    const st = await supa.rpc('bill_state', { p_user: user.id, p_plan: planId, p_currency: currency });
     if (!st?.plan?.active || !st.plan.razorpay_plan_id) throw new HttpError(400, 'bad_plan', "That plan can't be bought right now.");
     if (st.live) {
       throw new HttpError(
@@ -37,10 +39,10 @@ export function createBillingHandler({ supa, razorpay, totalCount = 120, log = c
       }
     }
     const sub = await razorpay
-      .createSubscription({ planId: st.plan.razorpay_plan_id, totalCount, notes: { user_id: user.id, plan_id: planId } })
+      .createSubscription({ planId: st.plan.razorpay_plan_id, totalCount, notes: { user_id: user.id, plan_id: planId, currency } })
       .catch(paymentsFailure);
     if (!sub?.id || !sub.short_url) throw new HttpError(502, 'payments', 'The payment provider did not return a payment page. Try again.');
-    await supa.rpc('bill_save_subscription', { p_user: user.id, p_plan: planId, p_id: sub.id, p_status: sub.status || 'created', p_short_url: sub.short_url });
+    await supa.rpc('bill_save_subscription', { p_user: user.id, p_plan: planId, p_id: sub.id, p_status: sub.status || 'created', p_short_url: sub.short_url, p_currency: currency });
     return json(200, { url: sub.short_url, subscription_id: sub.id });
   }
 
@@ -66,7 +68,7 @@ export function createBillingHandler({ supa, razorpay, totalCount = 120, log = c
       const user = await supa.getUser(bearer(req));
       if (!user) throw new HttpError(401, 'auth', 'Sign in first.');
       const body = await readJson(req, 10_000);
-      if (body.action === 'subscribe') return await subscribe(user, str(body.plan, 40));
+      if (body.action === 'subscribe') return await subscribe(user, str(body.plan, 40), body.currency === 'USD' ? 'USD' : 'INR');
       if (body.action === 'cancel') return await cancel(user);
       throw new HttpError(400, 'bad_request', 'Unknown action.');
     } catch (e) {
