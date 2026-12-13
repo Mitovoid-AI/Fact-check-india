@@ -52,11 +52,10 @@ function h(tag, attrs = {}, ...children) {
 
 const show = (id, on) => ($(id).hidden = !on);
 
-// Prices in India are in rupees, everywhere else in US dollars. The default
-// follows the computer's time zone; the choice is remembered.
-const REGION_KEY = 'fclPriceRegion';
+// Prices in India are in rupees, everywhere else in US dollars, picked from
+// the computer's time zone.
 const inIndia = () => ['Asia/Kolkata', 'Asia/Calcutta'].includes(Intl.DateTimeFormat().resolvedOptions().timeZone);
-let currency = localStorage.getItem(REGION_KEY) || (inIndia() ? 'INR' : 'USD');
+const currency = inIndia() ? 'INR' : 'USD';
 
 function formatPrice(minor, cur) {
   const amount = (minor || 0) / 100;
@@ -71,6 +70,21 @@ const PLAN_BLURB = {
   pro: 'For following the news every week',
   max: 'For journalists and researchers',
 };
+
+// Rows of the plan table. What a plan covers follows from its minutes, so the
+// ticks stay right if the minutes change.
+const COVERS = [
+  ['About one half-hour video a week', (p) => p.minutes >= 120],
+  ['About three half-hour videos a week', (p) => p.minutes >= 360],
+  ['About one half-hour video a day', (p) => p.minutes >= 900],
+];
+const EVERY_PLAN = [
+  'Each claim checked on the web, with its sources',
+  'Works from captions, or from the audio when there are none',
+  'Hindi, English and other languages',
+];
+
+const mark = (yes) => h('span', { class: `mark ${yes ? 'yes' : 'no'}` }, h('span', { class: 'visually-hidden', text: yes ? 'Included' : 'Not included' }));
 
 function formatMinutes(minutes) {
   if (minutes < 120) return `${minutes} minutes`;
@@ -160,34 +174,49 @@ function renderPlan() {
   const live = !!sub && LIVE.includes(sub.status);
   show('cancelSub', !!sub && !sub.cancel_requested && (live || sub.status === 'created'));
 
-  for (const input of $('regionPick').querySelectorAll('input')) input.checked = input.value === currency;
+  const plans = a.plans || [];
   const sellable = (p) => (currency === 'USD' ? p.purchasable_usd : p.purchasable);
-  const items = (a.plans || []).map((p) => {
-    const current = p.id === a.plan.id;
-    const paid = (p.price_paise || 0) > 0;
-    let action = null;
-    if (!current && paid && !live) {
-      action = sellable(p)
-        ? h('button', { class: `${p.popular ? 'primary' : 'secondary'} small`, type: 'button', text: `Choose ${p.name}`, onclick: (e) => choosePlan(p, e.currentTarget) })
-        : h('button', { class: 'secondary small', type: 'button', disabled: true, text: 'Opens soon', title: 'Payments open soon.' });
-    }
-    const badge = current ? h('span', { class: 'badge quiet', text: 'Your plan' }) : p.popular ? h('span', { class: 'badge', text: 'Popular' }) : null;
-    const halfHours = Math.round(p.minutes / 30);
-    return h(
-      'li',
-      { class: `plan-card${p.popular ? ' is-popular' : ''}${current ? ' is-current' : ''}` },
-      h('div', { class: 'plan-top' }, h('span', { class: 'plan-name', text: p.name }), badge),
-      h('div', { class: 'plan-price' }, h('span', { class: 'amount', text: formatPrice(currency === 'USD' ? p.price_usd_cents : p.price_paise, currency) }), h('span', { class: 'per', text: '/month' })),
-      PLAN_BLURB[p.id] ? h('p', { class: 'plan-blurb', text: PLAN_BLURB[p.id] }) : null,
-      h('p', { class: 'plan-minutes', text: `${formatMinutes(p.minutes)} of video a month` }),
-      p.minutes >= 60 ? h('p', { class: 'plan-approx', text: `About ${halfHours} half-hour videos` }) : null,
-      action ? h('div', { class: 'plan-action' }, action) : null
-    );
-  });
-  if (live && (a.plans || []).some((p) => sellable(p) && p.id !== a.plan.id)) {
-    items.push(h('li', { class: 'plan-note', text: 'To switch plans, cancel your subscription first. You keep your current plan until its paid month ends.' }));
-  }
-  $('planList').replaceChildren(...items);
+  const col = (p) => [p.popular ? 'pop' : '', p.id === a.plan.id ? 'is-current' : ''].filter(Boolean).join(' ') || null;
+  const action = (p) => {
+    if (p.id === a.plan.id) return h('button', { class: 'cta', type: 'button', disabled: true, text: 'Your plan' });
+    if (!((p.price_paise || 0) > 0) || live) return null;
+    if (!sellable(p)) return h('button', { class: 'cta', type: 'button', disabled: true, text: 'Opens soon', title: 'Payments open soon.' });
+    return h('button', { class: `cta${p.popular ? ' primary' : ''}`, type: 'button', text: `Choose ${p.name}`, onclick: (e) => choosePlan(p, e.currentTarget) });
+  };
+  const row = (label, cell) => h('tr', {}, h('th', { scope: 'row', text: label }), plans.map((p) => h('td', { class: col(p) }, cell(p))));
+  const group = (label) => h('tr', { class: 'plan-group' }, h('th', { scope: 'rowgroup', colspan: plans.length + 1 }, h('span', { text: label })));
+
+  const head = h(
+    'tr',
+    {},
+    h('td'),
+    plans.map((p) =>
+      h(
+        'th',
+        { scope: 'col', class: col(p) },
+        h(
+          'span',
+          { class: 'plan-top' },
+          h('span', { class: 'plan-name', text: p.name }),
+          p.popular ? h('span', { class: 'badge', text: 'Popular' }) : null
+        ),
+        h('span', { class: 'price' }, h('span', { class: 'amount', text: formatPrice(currency === 'USD' ? p.price_usd_cents : p.price_paise, currency) }), h('span', { class: 'per', text: '/month' })),
+        h('span', { class: 'blurb', text: PLAN_BLURB[p.id] || '' }),
+        action(p)
+      )
+    )
+  );
+  const body = [
+    group('Each month'),
+    row('Video checked', (p) => formatMinutes(p.minutes)),
+    ...COVERS.map(([label, test]) => row(label, (p) => mark(test(p)))),
+    group('In every plan'),
+    ...EVERY_PLAN.map((label) => row(label, () => mark(true))),
+    row('Monthly, cancel any time', (p) => ((p.price_paise || 0) > 0 ? mark(true) : 'No payment')),
+  ];
+  const foot = plans.some((p) => action(p) && p.id !== a.plan.id) ? h('tfoot', {}, h('tr', {}, h('td'), plans.map((p) => h('td', { class: col(p) }, p.id === a.plan.id ? null : action(p))))) : null;
+  $('planTable').replaceChildren(h('thead', {}, head), h('tbody', {}, body), foot);
+  show('planNote', live && plans.some((p) => sellable(p) && p.id !== a.plan.id));
 }
 
 async function choosePlan(plan, button) {
@@ -204,12 +233,6 @@ async function choosePlan(plan, button) {
     button.disabled = false;
   }
 }
-
-$('regionPick').addEventListener('change', (e) => {
-  currency = e.target.value === 'USD' ? 'USD' : 'INR';
-  localStorage.setItem(REGION_KEY, currency);
-  if (account) renderPlan();
-});
 
 $('cancelSub').addEventListener('click', async () => {
   const sub = account?.subscription;

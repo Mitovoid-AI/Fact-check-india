@@ -1,6 +1,7 @@
 /* Shared tokens for the side panel and the settings page.
-   Palette: warm paper neutrals plus the five verdict colours, which are the
-   only hues in the interface, so colour always means a verdict.
+   Palette: warm paper neutrals plus the five verdict colours. The one other
+   hue is the teal accent, used only for plans and upgrading, never near a
+   verdict.
    Type: the system UI font, so the panel reads as part of the browser. */
 :root {
   color-scheme: light dark;
@@ -12,6 +13,16 @@
   --focus: #1f4fbf;
   --btn-bg: #1b1b19;
   --btn-ink: #ffffff;
+
+  --accent: #0f766e;
+  --accent-ink: #ffffff;
+  --accent-soft: #d3f4ec;
+  --accent-soft-ink: #0b5650;
+  --accent-tint: #eefaf6;
+  --accent-glow: #a5eedd;
+  --mark-yes: #0d9488;
+  --mark-no: #e11d48;
+  --mark-ink: #ffffff;
 
   --v-true: #14632f;
   --v-true-bg: #e3f1e7;
@@ -38,6 +49,16 @@
     --focus: #8fb0ff;
     --btn-bg: #edebe6;
     --btn-ink: #141413;
+
+    --accent: #2dd4bf;
+    --accent-ink: #042f2b;
+    --accent-soft: #123a35;
+    --accent-soft-ink: #7ce8d8;
+    --accent-tint: #192826;
+    --accent-glow: #0f3a35;
+    --mark-yes: #2dd4bf;
+    --mark-no: #fb7185;
+    --mark-ink: #06201d;
 
     --v-true: #7fd39a;
     --v-true-bg: #17301f;

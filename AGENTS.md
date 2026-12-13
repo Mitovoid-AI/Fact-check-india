@@ -40,7 +40,7 @@ supabase/
 tests/                   node:test tests (npm test); sql.test.js runs the migration in PGlite
 icons/                   Extension icons, 16-128 px (SVG sources in store/images/)
 scripts/pack.mjs         npm run pack: zips manifest.json, src/ and icons/ into dist/ for the Chrome Web Store
-docs/                    Public website on GitHub Pages (plain HTML, .nojekyll, pricing.js for the ₹/$ switch): home and pricing, privacy, terms,
+docs/                    Public website on GitHub Pages (plain HTML, .nojekyll, pricing.js picks ₹ or $): home and pricing, privacy, terms,
                          refunds, delivery, contact. Unfilled text is marked class="fill"
 store/                   Store listing text, permission reasons, data-use answers;
                          images/: icon SVG sources (icon-16.svg is the thicker 16 px version), promo tile
@@ -69,7 +69,8 @@ store/                   Store listing text, permission reasons, data-use answer
 
 - Sign-in is Supabase Auth email OTP (a 6-digit code, no password). The session lives in `chrome.storage.local` (`fclSession`) and is refreshed within 60 s of expiry.
 - A trigger creates a `profiles` row (plan `free`) for each new auth user. `plans` holds each plan's rupee price (`price_paise`), dollar price (`price_usd_cents`), `minutes_per_month` and `popular`; paid rows carry a Razorpay plan id per currency (`razorpay_plan_id` for INR, `razorpay_plan_id_usd`). Plans without an id are shown but not sold ("Opens soon").
-- Customers in India pay in rupees, everyone else in US dollars. The settings page and the website pick the currency from the time zone (Asia/Kolkata = India), with a switch; the choice is remembered in `localStorage` (`fclPriceRegion`). The server trusts the currency the client sends.
+- Customers in India pay in rupees, everyone else in US dollars. The settings page and the website pick the currency from the time zone alone (Asia/Kolkata = India), with no switch, at the owner's request. The server trusts the currency the client sends.
+- Both show the plans as a comparison table in a teal accent (the only hue besides the verdict colours, used only for plans and upgrading): ticks and crosses for what each plan's minutes cover, worked out from `minutes`, and the buy buttons repeated under the table.
 - Usage is counted per calendar month in India time (`fc_period`). The factcheck function reserves usage with `fc_consume` before calling OpenRouter, then `fc_record` stores the cost and verdict in `usage_daily`. If the call fails, `fc_refund` gives the reservation back.
 - What counts: extract and transcribe calls count the seconds of video they cover (extract clamped to 10-120 s, audio to 1-20 s). Verify calls count as claims, not minutes. A user is stopped once `seconds_used` reaches the limit, so the last window can go up to 2 minutes over.
 - Abuse limits (429 `limit`): at most 6 claim checks per minute used plus 10, and audio seconds at most 180 s ahead of minutes used. Input sizes are capped in `factcheck-handler.js` (`LIMITS`).

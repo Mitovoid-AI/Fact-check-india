@@ -53,16 +53,14 @@
         <div class="meter" aria-hidden="true"><span id="planMeter"></span></div>
         <p id="planResets" class="help"></p>
         <p id="subLine" class="sub-line" hidden></p>
-        <div class="pricing-bar">
-          <h3 id="plansHead">Plans</h3>
-          <fieldset id="regionPick" class="region">
-            <legend>Show prices for</legend>
-            <label><input type="radio" name="region" value="INR" /> <span>India (₹)</span></label>
-            <label><input type="radio" name="region" value="USD" /> <span>Outside India ($)</span></label>
-          </fieldset>
+        <h3 id="plansHead" class="plans-head">Plans</h3>
+        <div class="plan-glow">
+          <div class="plan-scroll" role="region" aria-labelledby="plansHead" tabindex="0">
+            <table id="planTable" class="plan-table"></table>
+          </div>
         </div>
-        <ul id="planList" class="plan-cards" aria-labelledby="plansHead"></ul>
-        <p class="help plan-includes">Every plan checks claims on the web and shows the sources, works from captions or the audio, and understands Hindi and other languages. Unused minutes don't carry over. Cancel any time.</p>
+        <p id="planNote" class="help plan-note" hidden>To switch plans, cancel your subscription first. You keep your current plan until its paid month ends.</p>
+        <p class="help plan-includes">Unused minutes don't carry over to the next month.</p>
         <button id="cancelSub" class="link-btn small" type="button" hidden>Cancel subscription</button>
         <p id="planStatus" class="status" role="status" aria-live="polite"></p>
       </section>

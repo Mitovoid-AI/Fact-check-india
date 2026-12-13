@@ -47,7 +47,7 @@ Other sites aren't supported: the extension has no permission to read them.
 
 ## Plans and minutes
 
-The settings page shows the current plan, the minutes used this month, the date they reset, and the plans on offer. Prices show in rupees in India and in US dollars elsewhere (from the computer's time zone, with a switch). **Choose** opens Razorpay's payment page in a new tab; the plan changes as soon as Razorpay confirms the first payment. **Cancel subscription** keeps the paid plan until the end of the month already paid for, then moves the account to Free.
+The settings page shows the current plan, the minutes used this month, the date they reset, and the plans on offer. Prices show in rupees in India and in US dollars elsewhere (picked from the computer's time zone). **Choose** opens Razorpay's payment page in a new tab; the plan changes as soon as Razorpay confirms the first payment. **Cancel subscription** keeps the paid plan until the end of the month already paid for, then moves the account to Free.
 
 - A month is a calendar month in India time. Unused minutes don't carry over.
 - Captions mode counts the minutes of video checked (each window is about a minute). Audio mode counts the minutes recorded. Claim checks don't use minutes, but are limited to about 6 per minute checked so one account can't run up the bill.
