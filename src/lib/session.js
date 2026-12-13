@@ -40,6 +40,7 @@ export class FactCheckSession {
     this.verifying = 0;
     this.transcribing = 0;
     this.audioFrom = 0;
+    this.audioEnded = false; // audio mode: the recording finished (a Short played to its end)
     this.seq = 0;
     this.failures = 0;
     this.audioQueue = Promise.resolve();
@@ -58,6 +59,7 @@ export class FactCheckSession {
   start() {
     if (this.controller.signal.aborted) this.controller = new AbortController();
     this.status = 'running';
+    this.audioEnded = false;
     this.error = null;
     this.errorKind = null;
     this.failures = 0;
@@ -101,6 +103,21 @@ export class FactCheckSession {
     return this.audioQueue;
   }
 
+  // Audio mode: the recording has finished (a Short reached its end). What was
+  // said since the last window is checked now, after the chunks already sent;
+  // a chunk that arrives later is checked straight away too.
+  endAudio() {
+    this.audioQueue = this.audioQueue
+      .then(() => {
+        this.audioEnded = true;
+        if (!this.running) return;
+        this._cutAudioWindow(true);
+        this._pump();
+      })
+      .catch(() => {});
+    return this.audioQueue;
+  }
+
   async _transcribe({ base64, format, start, end }) {
     if (!this.running) return;
     this.transcribing++;
@@ -111,7 +128,7 @@ export class FactCheckSession {
       const clean = String(text || '').replace(/\s+/g, ' ').trim();
       if (clean && !HALLUCINATED_FILLER.test(clean)) {
         this.segments.push({ start, dur: Math.max(0, end - start), text: clean });
-        this._cutAudioWindow(false);
+        this._cutAudioWindow(this.audioEnded);
       }
       this.failures = 0;
     } catch (e) {

@@ -2,7 +2,7 @@
 
 A Chrome extension that fact-checks a video while you watch it. It reads what is being said, picks out the factual claims (numbers, records, events, "X did Y"), checks each one against the web, and shows a verdict with sources in Chrome's side panel, next to the video.
 
-It works on YouTube. When a video has no captions, or is a live stream, it records the video's sound and transcribes it.
+It works on YouTube, including Shorts. When a video has no captions, or is a live stream, it records the video's sound and transcribes it.
 
 Users sign in with an emailed code. Each plan includes a number of minutes of video a month: a small free allowance, then paid monthly plans through Razorpay. The AI calls run on your server (Supabase), with your OpenRouter key, so users never need a key of their own. Admins get a dashboard with revenue, subscriptions, usage and AI cost.
 
@@ -42,6 +42,7 @@ The box at the top scores the video so far: the share of checkable claims that h
 
 - **Captions** (YouTube only, the default when a video has captions): the extension reads the whole caption track, then checks it about 90 seconds ahead of where you are watching. Verdicts are usually ready by the time the claim is spoken. Nothing past that window is checked, so only the minutes you watch are counted.
 - **Audio** (live streams and videos without captions): the extension records the video's sound in 15-second pieces and sends them to a speech-to-text model. Verdicts arrive about 30 to 60 seconds after the claim is spoken.
+- **Shorts** work in both modes. A Short plays again when it ends; in Audio mode the extension stops listening at that point and checks what it heard, so a replay isn't transcribed or counted again. Swiping to the next Short stops checking; press Start checking to check the new one.
 
 Other sites aren't supported: the extension has no permission to read them.
 
@@ -204,7 +205,7 @@ The dashboard only reads from your database. Refunds, plan changes and cancellat
 - **AI verdicts can be wrong.** The checker is told to prefer primary sources and to answer "Can't verify" when unsure. A verdict with no sources is changed to "Can't verify" automatically, and links the model cites that did not come from its web search are removed. Read the sources before repeating a verdict.
 - **Not yet run against the real services.** OpenRouter, Supabase and Razorpay were built from their documentation (December 2026) and tested with mocked responses: the database rules ran in a real Postgres (PGlite), and the extension was driven in a browser against a simulated server. Nothing has been deployed, no real email or payment has gone through, and the Edge Functions have not run on Supabase's Deno runtime. Test the whole flow with Razorpay test keys before taking real money. If a model misbehaves, change it in the server settings.
 - **Payments and tax are your responsibility.** Check with a CA whether you need GST registration (at ₹20 lakh turnover, or earlier in some cases) and what your refund policy must say. Razorpay decides whether to enable Subscriptions and UPI Autopay for your account.
-- **YouTube captions depend on YouTube's player internals.** The extension captures the caption file YouTube's own player downloads (fetching it directly is blocked by a token only the player has). This is not a public API and can break when YouTube changes its player. When it fails, the panel offers to switch to Audio.
+- **YouTube captions depend on YouTube's player internals.** The extension captures the caption file YouTube's own player downloads (fetching it directly is blocked by a token only the player has). This is not a public API and can break when YouTube changes its player. When it fails, the panel offers to switch to Audio. Shorts rely on the Shorts player's internals in the same way; they were tested on a stand-in page, not yet on real Shorts.
 - **No speaker separation.** Captions don't say who is talking, so a claim quoted by an interviewer looks the same as one made by the politician. The extension names a speaker only when the title, description or transcript makes it clear.
 - **Transcription errors can produce wrong checks.** Auto-generated captions often get numbers and names wrong. The checker is told to answer "Can't verify" rather than "False" when the number looks misheard, but it won't always catch it.
 - **YouTube only.** Other video sites aren't supported in this version (it would need permission to read every site, which makes the Chrome Web Store review slower and stricter).

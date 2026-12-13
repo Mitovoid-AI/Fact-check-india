@@ -78,30 +78,41 @@
     return origSend.apply(this, arguments);
   };
 
-  const player = () => document.getElementById('movie_player');
+  // Shorts have their own player (#shorts-player) and their address carries
+  // the video id in the path (/shorts/<id>), not in ?v=. A watch page visited
+  // earlier leaves its player (#movie_player) in the page, so on a Short it
+  // must not be used.
+  const onShorts = () => location.pathname.startsWith('/shorts/');
+  const player = () => document.getElementById(onShorts() ? 'shorts-player' : 'movie_player');
 
   function currentVideoId() {
     try {
-      return new URL(location.href).searchParams.get('v') || player()?.getVideoData?.()?.video_id || null;
+      const u = new URL(location.href);
+      const short = (u.pathname.match(/^\/shorts\/([\w-]{11})/) || [])[1];
+      return u.searchParams.get('v') || short || player()?.getVideoData?.()?.video_id || null;
     } catch {
       return null;
     }
   }
 
-  function playerResponse() {
-    const p = player();
+  // The player's response for the current video. Right after moving to another
+  // video, or swiping to the next Short, the player can still hold the previous
+  // one; then `stale` is set and the response is not used.
+  function responses() {
     let pr = null;
     try {
-      pr = p?.getPlayerResponse?.() || null;
+      pr = player()?.getPlayerResponse?.() || null;
     } catch {
       pr = null;
     }
     const vid = currentVideoId();
-    if (!pr || (vid && pr.videoDetails?.videoId !== vid)) {
+    const stale = !!(pr && vid && pr.videoDetails?.videoId && pr.videoDetails.videoId !== vid);
+    if (!pr || stale) {
       const initial = window.ytInitialPlayerResponse;
-      if (initial && (!vid || initial.videoDetails?.videoId === vid)) pr = initial;
+      if (initial && (!vid || initial.videoDetails?.videoId === vid)) return { pr: initial, stale: false };
+      if (stale) return { pr: null, stale: true };
     }
-    return pr;
+    return { pr, stale: false };
   }
 
   function trackName(t) {
@@ -110,7 +121,10 @@
 
   function info() {
     const p = player();
-    const pr = playerResponse() || {};
+    const got = responses();
+    // The panel asks again on its next poll.
+    if (got.stale) return { error: 'not-ready' };
+    const pr = got.pr || {};
     const d = pr.videoDetails || {};
     const micro = pr.microformat?.playerMicroformatRenderer || {};
     let vd = {};
@@ -235,6 +249,7 @@
 
   async function captions(preferLang) {
     const meta = info();
+    if (meta.error) return { error: meta.error };
     const videoId = meta.videoId;
     if (!videoId) return { error: 'no-video' };
     const track = pickTrack(meta.tracks, preferLang);

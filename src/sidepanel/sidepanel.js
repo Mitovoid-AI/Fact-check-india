@@ -184,8 +184,9 @@ async function poll() {
         // During an ad the timeline belongs to the ad: hold the last position.
         s.setPlayhead(st.isAd ? s.playhead : st.currentTime, st.paused || st.isAd);
         view.audioError = s.mode === 'audio' ? st.audio?.error || null : null;
-        if (s.mode === 'audio' && !st.audio?.running && !st.audio?.error) {
+        if (s.mode === 'audio' && !st.audio?.running && !st.audio?.error && !st.audio?.finished) {
           // The content script stopped recording (e.g. it lost contact): restart it.
+          // It stops on purpose at the end of a Short (`finished`).
           sendToTab(view.sessionTab, { type: 'audio-start', chunkSec: AUDIO_CHUNK_SECONDS }, view.sessionFrame);
         }
       }
@@ -242,6 +243,8 @@ function captionErrorText(code) {
       return 'This video has no captions. Switch to Audio to transcribe it instead.';
     case 'capture-failed':
       return "YouTube didn't hand over the captions. Switch to Audio, or reload the page and try again.";
+    case 'not-ready':
+      return 'This video is still loading. Try again in a moment.';
     case 'page-helper-timeout':
     case 'no-player':
       return 'The YouTube player is not ready. Reload the page, then press Start checking again.';
@@ -286,6 +289,8 @@ async function start() {
     const st = await sendToTab(tabId, { type: 'state' }, view.frameId);
     if (!st?.hasVideo) throw new UserError('No video found on this page. Start playing the video, then try again.');
     const info = st.isYouTube ? await sendToTab(tabId, { type: 'info' }, 0) : null;
+    // Just after a swipe to the next Short the player can still hold the last one.
+    if (info?.error === 'not-ready') throw new UserError(captionErrorText('not-ready'));
     if (info && !info.error) {
       view.info = info;
       view.infoKey = st.videoKey;
@@ -343,11 +348,12 @@ function stopSession() {
 }
 
 chrome.runtime.onMessage.addListener((msg, sender) => {
-  if (msg?.type !== 'fcl:audio-chunk') return;
+  if (msg?.type !== 'fcl:audio-chunk' && msg?.type !== 'fcl:audio-end') return;
   const s = view.session;
   if (!s || !s.running || s.mode !== 'audio') return;
   if (sender.tab?.id !== view.sessionTab || msg.videoKey !== view.sessionKey) return;
-  s.addAudioChunk({ base64: msg.base64, format: msg.format, start: msg.start, end: msg.end });
+  if (msg.type === 'fcl:audio-end') s.endAudio();
+  else s.addAudioChunk({ base64: msg.base64, format: msg.format, start: msg.start, end: msg.end });
 });
 
 // ---------- banner ----------
@@ -468,7 +474,7 @@ function renderStatus(s, sessionHere, running) {
     const t = view.captionTrack;
     parts.push(t ? `Reading captions: ${t.name}${t.kind === 'asr' && !/auto/i.test(t.name) ? ' (auto-generated)' : ''}` : 'Reading captions');
   } else {
-    parts.push(s.transcribing ? 'Transcribing audio' : 'Listening to the audio');
+    parts.push(s.transcribing ? 'Transcribing audio' : view.state?.audio?.finished ? 'Heard the whole Short' : 'Listening to the audio');
   }
   if (s.verifying) parts.push(`checking ${s.verifying} claim${s.verifying > 1 ? 's' : ''}`);
   else if (s.extracting) parts.push('finding claims');

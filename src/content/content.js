@@ -19,6 +19,10 @@
   window.__fclContent = { alive };
 
   const IS_YT = /(^|\.)youtube\.com$/.test(location.hostname);
+  // A Short plays in its own player; a watch page visited earlier leaves its
+  // player (#movie_player) in the page, paused and hidden.
+  const onShorts = () => IS_YT && location.pathname.startsWith('/shorts/');
+  const playerSel = () => (onShorts() ? '#shorts-player' : '#movie_player');
 
   // ---- bridge to yt-main.js ----
   let seq = 0;
@@ -49,7 +53,7 @@
   // ---- video discovery ----
   function findVideo() {
     if (IS_YT) {
-      const v = document.querySelector('#movie_player video');
+      const v = document.querySelector(`${playerSel()} video`);
       if (v) return v;
     }
     let best = null;
@@ -66,7 +70,7 @@
     return best;
   }
 
-  const isAd = () => IS_YT && !!document.querySelector('#movie_player.ad-showing');
+  const isAd = () => IS_YT && !!document.querySelector(`${playerSel()}.ad-showing`);
 
   function videoKey() {
     if (IS_YT) {
@@ -89,7 +93,7 @@
       paused: v ? v.paused : true,
       isAd: isAd(),
       isYouTube: IS_YT,
-      audio: { running: audio.running, error: audio.error },
+      audio: { running: audio.running, error: audio.error, finished: audio.finished },
     };
   }
 
@@ -105,10 +109,34 @@
   }
 
   // ---- audio capture (audio mode) ----
-  const audio = { running: false, error: null, chunkSec: 15, recorder: null, stream: null, video: null, timer: null, retry: null, sawSeek: false };
+  const audio = { running: false, error: null, chunkSec: 15, recorder: null, stream: null, video: null, timer: null, retry: null, sawSeek: false, lastTime: 0, looped: false, loopEnd: 0, finished: false };
 
-  function onSeeking() {
-    audio.sawSeek = true;
+  function onTimeUpdate(e) {
+    audio.lastTime = e.target.currentTime;
+  }
+
+  // A Short starts again from the beginning when it ends. Recording stops
+  // there: the whole Short has been heard, and hearing it again would only be
+  // charged again. Any other seek makes the current chunk unusable.
+  function onSeeking(e) {
+    const v = e.target;
+    const loop = onShorts() && Number.isFinite(v.duration) && audio.lastTime >= v.duration - 1.5 && v.currentTime <= 1.5;
+    if (!loop || !audio.running) {
+      audio.sawSeek = true;
+      return;
+    }
+    audio.looped = true;
+    audio.loopEnd = audio.lastTime;
+    clearTimeout(audio.timer);
+    if (audio.recorder && audio.recorder.state !== 'inactive') audio.recorder.stop();
+    else finishAudio();
+  }
+
+  function finishAudio() {
+    audio.looped = false;
+    stopAudio();
+    audio.finished = true;
+    send({ type: 'fcl:audio-end', videoKey: videoKey() });
   }
 
   function audioStream(v) {
@@ -118,10 +146,15 @@
     if (!cap) throw new Error('This browser cannot record a video element.');
     const tracks = cap.getAudioTracks();
     if (!tracks.length) throw new Error('No sound to record yet. Press play on the video.');
-    if (audio.video && audio.video !== v) audio.video.removeEventListener('seeking', onSeeking);
+    if (audio.video && audio.video !== v) {
+      audio.video.removeEventListener('seeking', onSeeking);
+      audio.video.removeEventListener('timeupdate', onTimeUpdate);
+    }
     audio.stream = new MediaStream(tracks);
     audio.video = v;
+    audio.lastTime = v.currentTime;
     v.addEventListener('seeking', onSeeking);
+    v.addEventListener('timeupdate', onTimeUpdate);
     return audio.stream;
   }
 
@@ -177,7 +210,8 @@
       if (e.data && e.data.size) parts.push(e.data);
     };
     rec.onstop = async () => {
-      const end = v.currentTime;
+      const looped = audio.looped;
+      const end = looped ? audio.loopEnd : v.currentTime;
       adSeen = adSeen || isAd();
       const advanced = end - start;
       // Drop chunks that do not map cleanly onto the video timeline.
@@ -192,7 +226,8 @@
           // skip this chunk
         }
       }
-      if (audio.running) recordChunk();
+      if (looped) finishAudio();
+      else if (audio.running) recordChunk();
     };
     audio.recorder = rec;
     audio.error = null;
@@ -208,6 +243,8 @@
     if (audio.running) return;
     audio.running = true;
     audio.error = null;
+    audio.finished = false;
+    audio.looped = false;
     recordChunk();
   }
 
@@ -221,7 +258,10 @@
       // ignore
     }
     if (audio.stream) for (const t of audio.stream.getTracks()) t.stop();
-    if (audio.video) audio.video.removeEventListener('seeking', onSeeking);
+    if (audio.video) {
+      audio.video.removeEventListener('seeking', onSeeking);
+      audio.video.removeEventListener('timeupdate', onTimeUpdate);
+    }
     audio.stream = null;
     audio.video = null;
     audio.recorder = null;

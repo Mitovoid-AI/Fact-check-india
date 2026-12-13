@@ -177,6 +177,34 @@ test('audio mode transcribes chunks in order and cuts windows of ~28 s', async (
   assert.equal(s.windows.length, 2);
 });
 
+test('audio mode: when the recording ends (a Short looped), the tail is checked without a pause', async () => {
+  const api = mockApi({ claimsFor: (start) => [claimAt(start, `Speaker said ${start} schools were built.`)] });
+  const s = new FactCheckSession({ api, video: {}, mode: 'audio' });
+  s.start();
+  s.setPlayhead(0, false);
+  s.addAudioChunk({ base64: 'A', format: 'webm', start: 0, end: 15 });
+  s.addAudioChunk({ base64: 'B', format: 'webm', start: 15, end: 22 });
+  await s.endAudio();
+  await settle(s);
+  assert.deepEqual(api.calls.transcribe, ['A', 'B']);
+  assert.equal(s.windows.length, 1);
+  assert.equal(s.windows[0].end, 22);
+  assert.equal(s.windows[0].status, 'done');
+
+  // A chunk that arrives after the end is checked at once too.
+  await s.addAudioChunk({ base64: 'C', format: 'webm', start: 22, end: 30 });
+  await settle(s);
+  assert.equal(s.windows.length, 2);
+
+  // Starting again records normally: short chunks wait for a full window.
+  s.stop();
+  s.start();
+  s.setPlayhead(30, false);
+  await s.addAudioChunk({ base64: 'D', format: 'webm', start: 30, end: 40 });
+  await settle(s);
+  assert.equal(s.windows.length, 2);
+});
+
 test('stop and restart resumes interrupted work', async () => {
   let release;
   const gate = new Promise((r) => (release = r));
